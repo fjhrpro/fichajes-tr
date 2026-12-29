@@ -37,7 +37,7 @@ function render(){
  document.body.classList.toggle('clock',page==='clock')
  if(page==='clock'){
  view.innerHTML='<div class="center"><h1 id="date"></h1><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section>'+row('Parcial','<span id="part"></span>')+row(active()?'Entrada':'Última salida','<span id="since"></span>')+'</section>'+'<section id="journal"><b>Movimientos de hoy</b><div id="moves" tabindex="0"></div></section>'
- }else if(page==='settings')settings()
+ }
  else calendar()
  tick()
  layout()
@@ -115,7 +115,32 @@ function calendar(){
  view.querySelectorAll('.period,.year,.grid,.intervals').forEach(el=>el.classList.add('calendarArea'))
 
 }
-function settings(){
+const gear=$('[data-op="settings"]')
+const curtain=document.createElement('aside'),panel=document.createElement('div')
+curtain.id='preferences'
+curtain.setAttribute('aria-label','Ajustes')
+curtain.inert=true
+curtain.append(panel)
+view.after(curtain)
+gear.setAttribute('aria-controls',curtain.id)
+gear.setAttribute('aria-expanded','false')
+function sizePanel(){
+ const h=$('header').getBoundingClientRect().bottom
+ curtain.style.top=h+'px'
+ const space=$('nav').getBoundingClientRect().top-h
+ curtain.style.height=space+'px'
+ panel.style.zoom=1
+ if(panel.scrollHeight>space&&space>5)panel.style.zoom=(space-4)/panel.scrollHeight
+}
+window.addEventListener('resize',sizePanel)
+function togglePanel(show){
+ if(show){settings(panel);sizePanel()}
+ curtain.inert=!show
+ view.inert=show
+ gear.setAttribute('aria-expanded',String(show))
+ curtain.classList.toggle('shown',show)
+}
+function settings(view){
  view.innerHTML='<h1>Ajustes</h1><section><h2>Datos de este dispositivo</h2><p>Guarda una copia en Archivos antes de borrar la app, cambiar de navegador o de teléfono. Los datos no se sincronizan con GitHub.</p>'+btn('backup','Guardar copia JSON','wide primary')+'<label class="file">Importar copia JSON<input type="file" id="import" accept=".json" hidden style="display:none"></label>'+btn('restore','Copias locales','wide')+'<small>Hasta 30 días con cambios. Si borras los datos de la app, se perderán también estas copias.</small></section><section><h2>Aviso de jornada</h2>La app revisa la ausencia de ayer al abrirla o volver a ella. Los motivos se guardan solo en este dispositivo. El mensaje de jornada y el sonido se activan al superar 7 h 30 min con la aplicación visible. Con el teléfono bloqueado o la app cerrada el aviso puede esperar hasta que vuelvas.'+btn('alert','Permitir notificaciones','wide')+'</section><details><summary>Instalación y privacidad</summary><p>En Safari pulsa Compartir → Añadir a pantalla de inicio → Abrir como app web. Abre desde el icono antes de fichar. Deja que termine la primera carga con conexión.</p>Registro personal independiente. No comunica fichajes al empleador ni recoge la ubicación.</details>'
  const sections=[...view.querySelectorAll('section,details')]
  const tabs=document.createElement('div')
@@ -123,7 +148,7 @@ function settings(){
  sections[0].before(tabs)
  function select(j){
   sections.forEach((v,i)=>{v.hidden=i!==j;if(v.tagName==='DETAILS')v.open=true;tabs.children[i].classList.toggle('primary',i===j)})
-  layout()
+  sizePanel()
  }
  ;['Datos','Avisos','Ayuda'].forEach((label,i)=>{
   const b=document.createElement('button');b.textContent=label;b.onclick=()=>select(i);tabs.append(b)
@@ -187,7 +212,8 @@ document.onclick=async e=>{
  y.absences??={};y.absences[pendingDay]=i
  return save(y,()=>notice('Motivo registrado · '+nice(pendingDay)))
  }
- if(['clock','history','turn','settings'].includes(op)){page=op;focusDay=today();level=0;mode=x.plans.at(-1)?.mode??0;scrollTo(0,0)}
+ if(op==='settings')return togglePanel(curtain.inert)
+ if(['clock','history','turn'].includes(op)){togglePanel(false);page=op;focusDay=today();level=0;mode=x.plans.at(-1)?.mode??0;scrollTo(0,0)}
  if(op==='punch'){
  let entering=!active();tone(entering)
  if(entering)y.logs.push([now(),null]);else y.logs.at(-1)[1]=now()
@@ -325,6 +351,7 @@ function paginate(container,size,start){
  show()
 }
 function layout(){
+ if(!curtain.inert)sizePanel()
  if(view.querySelector('.slideStage')||!view.clientWidth)return
  view.style.zoom=1
  const available=$('nav').getBoundingClientRect().top-$('header').getBoundingClientRect().bottom-5
