@@ -197,6 +197,7 @@ body{--workBg:#b9efda;--extraBg:#bcdcff;--absenceBg:#e2d3ff;--vacBg:#ffd0c7}
 #dayRows .eventLine strong{min-width:8ch;text-align:right}
 #dayRows .eventLine .eventLabel{min-width:0;overflow-wrap:anywhere}
 
-#punch{padding:0;line-height:1.15}
+#punch{padding:0;line-height:1.15;container-type:inline-size}
 #punch .punchIcon{display:block;width:44%;height:44%;margin:-5% auto 0}
-#punch b{line-height:1.18}
+#punch b{line-height:1.18;font-size:15px;font-size:11.6cqi;white-space:nowrap;margin-top:3%}
+#punch.on b{font-size:15cqi}

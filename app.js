@@ -43,7 +43,7 @@ function render(){
  document.body.classList.toggle('clock',page==='clock')
  document.body.classList.toggle('history',page==='history')
  if(page==='clock'){
- view.innerHTML='<div class="center"><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i><i id="extra"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+punchIcon(active())+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section id="journal"><b>Entradas y Salidas</b><div id="moves" tabindex="0"></div></section>'
+ view.innerHTML='<div class="center"><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i><i id="extra"></i></div><small id="left"></small></div><button id="punch" data-op="punch" aria-pressed="'+!!active()+'" class="'+(active()?'on':'')+'">'+punchIcon(active())+'<b>'+(active()?'Currando':'Descansando')+'</b></button><b id="flags"></b></div><section id="journal"><b>Entradas y Salidas</b><div id="moves" tabindex="0"></div></section>'
  }
  else calendar()
  tick()
