@@ -40,6 +40,7 @@ function render(){
  }else if(page==='settings')settings()
  else calendar()
  tick()
+ layout()
 }
 function tick(){
  if(!x||document.hidden)return
@@ -72,8 +73,8 @@ function tick(){
    events.push(line(true,stamp(a.a).slice(11),carry?'Entrada '+nice(date(a.a)).slice(0,5):'Entrada',a.b===null?'<span id="running"></span>':dur(a.b-a.a)))
    if(a.b!==null)events.push(line(false,stamp(a.b).slice(11),'Salida',dur(a.b-a.a)))
   }
-  moves.innerHTML=events.reverse().join('')||'<p>Aún no hay fichajes hoy.</p>'
-  moves.dataset.key=key;moves.scrollTop=0
+  moves.previousElementSibling?.classList.contains("pager")&&moves.previousElementSibling.remove();moves.innerHTML=events.reverse().join('')||'<p>Aún no hay fichajes hoy.</p>'
+  moves.dataset.key=key;paginate(moves,3,0);layout()
  }
  if($('#running'))$('#running').textContent=dur(Math.max(0,t-last[0]))
 }
@@ -92,12 +93,12 @@ function calendar(){
  let html='<h1>'+(turn?'Turno de libranza':'Histórico')+'</h1>'
  if(turn)html+='<section><select aria-label="Tipo de turno" id="mode">'+modes.map((v,i)=>'<option '+(i===mode?'selected':'')+'>'+v+'</option>').join('')+'</select>'+['Marca el primer miércoles o sábado de tu próxima libranza.','Libras sábados y domingos.','Toca cada fecha para marcar o quitar la libranza.'][mode]+'</section>'
  else html+='<div class="row">'+(level?btn('back',level===1?'‹ Año':'‹ Mes'):'')+btn('today','Hoy')+'</div>'
- html+='<div class="row">'+btn('prev','‹')+'<h2>'+(turn||level===1?heading(d):level===0?y:nice(d))+'</h2>'+btn('next','›')+'</div>'
+ html+='<div class="period row">'+btn('prev','‹')+'<h2>'+(turn||level===1?heading(d):level===0?y:nice(d))+'</h2>'+btn('next','›')+'</div>'
  if(!turn&&!level)html+='<div class="year">'+months.map((v,i)=>{let a=y+'-'+pad(i+1);return btn('month:'+a,v+grid(a,rs,true),today().startsWith(a)?'today':'')}).join('')+'</div>'
  else if(turn||level===1)html+='<section>'+grid(m,rs)+'</section>'
  else {
- for(let a of rs[d]?.parts??[])html+='<section>'+row('Entrada',stamp(a.a).replace('T',' '))+row('Salida',a.b===null?'En curso':stamp(a.b).replace('T',' '))+row('En esta fecha',dur(a.seconds))+btn('edit:'+a.i,'Editar intervalo')+'</section>'
- if(!rs[d]&&d<today()&&x.plans.length){
+ html+='<div class="intervals">';for(let a of rs[d]?.parts??[])html+='<section>'+row('Entrada',stamp(a.a).replace('T',' '))+row('Salida',a.b===null?'En curso':stamp(a.b).replace('T',' '))+row('En esta fecha',dur(a.seconds))+btn('edit:'+a.i,'Editar intervalo')+'</section>'
+ html+='</div>';if(!rs[d]&&d<today()&&x.plans.length){
  if(x.absences?.[d])html+='<section>'+reasons[x.absences[d]].replace('Ayer fue un día de recuperación de festivos.','Recuperación de festivos.')+'</section>'
  if(missing(d)||x.absences?.[d])html+=btn('review:'+d,x.absences?.[d]?'Cambiar motivo':'Indicar motivo de ausencia','wide')
  }
@@ -109,9 +110,25 @@ function calendar(){
  html+='<section>'+row('Días trabajados',days.length)+row('Horas trabajadas',dur(sum))+row('DDT',days.filter(k=>rs[k].off).length)+row('Nocturnas',days.filter(k=>rs[k].night).length)+row('Balance orientativo',(diff<0?'−':'+')+dur(Math.abs(diff)))+'<small>Referencia de 7 h 30 por fecha trabajada, incluidos DDT. No calcula horas extra de convenio.</small></section>'+btn('csv','Exportar CSV')+' '+btn('pdf','Imprimir / PDF')+'<div id="report">'+days.map(k=>row(nice(k),dur(rs[k].sec)+(rs[k].off?' DDT':'')+(rs[k].night?' N':''))).join('')+'</div>'
  }
  view.innerHTML=html
+ if(view.querySelector('.intervals'))paginate(view.querySelector('.intervals'),1,0)
+ if(view.querySelector('.year'))paginate(view.querySelector('.year'),4,Math.floor((Number(d.slice(5,7))-1)/4))
+ view.querySelectorAll('.period,.year,.grid,.intervals').forEach(el=>el.classList.add('calendarArea'))
+
 }
 function settings(){
  view.innerHTML='<h1>Ajustes</h1><section><h2>Datos de este dispositivo</h2><p>Guarda una copia en Archivos antes de borrar la app, cambiar de navegador o de teléfono. Los datos no se sincronizan con GitHub.</p>'+btn('backup','Guardar copia JSON','wide primary')+'<label class="file">Importar copia JSON<input type="file" id="import" accept=".json" hidden style="display:none"></label>'+btn('restore','Copias locales','wide')+'<small>Hasta 30 días con cambios. Si borras los datos de la app, se perderán también estas copias.</small></section><section><h2>Aviso de jornada</h2>La app revisa la ausencia de ayer al abrirla o volver a ella. Los motivos se guardan solo en este dispositivo. El mensaje de jornada y el sonido se activan al superar 7 h 30 min con la aplicación visible. Con el teléfono bloqueado o la app cerrada el aviso puede esperar hasta que vuelvas.'+btn('alert','Permitir notificaciones','wide')+'</section><details><summary>Instalación y privacidad</summary><p>En Safari pulsa Compartir → Añadir a pantalla de inicio → Abrir como app web. Abre desde el icono antes de fichar. Deja que termine la primera carga con conexión.</p>Registro personal independiente. No comunica fichajes al empleador ni recoge la ubicación.</details>'
+ const sections=[...view.querySelectorAll('section,details')]
+ const tabs=document.createElement('div')
+ tabs.className='settingTabs'
+ sections[0].before(tabs)
+ function select(j){
+  sections.forEach((v,i)=>{v.hidden=i!==j;if(v.tagName==='DETAILS')v.open=true;tabs.children[i].classList.toggle('primary',i===j)})
+  layout()
+ }
+ ;['Datos','Avisos','Ayuda'].forEach((label,i)=>{
+  const b=document.createElement('button');b.textContent=label;b.onclick=()=>select(i);tabs.append(b)
+ })
+ select(0)
 }
 function download(body,ext){
  let a=document.createElement('a');a.download='FichajesTR-'+today()+'.'+ext
@@ -148,14 +165,14 @@ function edit(i){
 modal.oncancel=e=>{if(modal.querySelector('[data-op="welcome"]'))e.preventDefault()}
 let finger=null,ignoreUntil=0
 view.addEventListener('touchstart',e=>{
- finger=(page==='history'||page==='turn')&&e.touches.length===1&&!e.target.closest('select,input')?e.touches[0]:null
+ finger=(page==='history'||page==='turn')&&e.touches.length===1&&e.target.closest('.calendarArea')?e.touches[0]:null
 },{passive:true})
 view.addEventListener('touchcancel',()=>finger=null)
 view.addEventListener('touchend',e=>{
  if(!finger||!['turn','history'].includes(page))return
  const t=e.changedTouches[0],dx=t.clientX-finger.clientX,dy=t.clientY-finger.clientY
  finger=null
- if(Math.abs(dx)<45||Math.abs(dx)<1.5*Math.abs(dy))return
+ if(Math.abs(dx)<45||Math.abs(dx)<1.5*Math.abs(dy)){if(Math.hypot(dx,dy)>10&&e.cancelable)e.preventDefault();return}
  if(e.cancelable)e.preventDefault()
  ignoreUntil=performance.now()+360
  view.querySelector(dx<0?'[data-op="next"]':'[data-op="prev"]').click()
@@ -181,7 +198,7 @@ document.onclick=async e=>{
  let n=op==='prev'?-1:1
  let z=page==='history'&&level===2?shift(focusDay,n):new Date(Date.UTC(+focusDay.slice(0,4),+focusDay.slice(5,7)-1+n*(page==='history'&&!level?12:1),1)).toISOString().slice(0,10)
  if(z.startsWith('20')){
-  const old=view.cloneNode(true),w=view.clientWidth;old.querySelectorAll('.slideStage > :first-child').forEach(n=>n.remove())
+  const old=view.cloneNode(true),w=view.clientWidth;old.style.zoom=1;old.querySelectorAll('.slideStage > :first-child').forEach(n=>n.remove())
   focusDay=z;render()
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    old.removeAttribute('id');old.inert=true;old.setAttribute('aria-hidden','true')
@@ -193,7 +210,7 @@ document.onclick=async e=>{
    const opts={duration:310,easing:'cubic-bezier(.22,.7,.25,1)'}
    old.animate([{transform:'translateX(0)'},{transform:'translateX('+(-n*w)+'px)',opacity:.25}],opts)
    const a=incoming.animate([{transform:'translateX('+(n*w)+'px)'},{transform:'translateX(0)'}],opts)
-   a.onfinish=()=>{if(stage.isConnected)stage.replaceWith(...incoming.childNodes)}
+   a.onfinish=()=>{if(stage.isConnected)stage.replaceWith(...incoming.childNodes);layout()}
   }
  }
  return
@@ -221,7 +238,7 @@ document.onclick=async e=>{
  if(op==='backup')return download(JSON.stringify(x),'json')
  if(op==='restore'){
  let q=db.transaction('data').objectStore('data').getAllKeys()
- q.onsuccess=()=>{modal.innerHTML='<h2>Copias locales</h2>'+btn('cancel','Cerrar','wide')+q.result.filter(k=>k!=='current').reverse().map(k=>btn('copy:'+k,k==='undo'?'Antes del último cambio':nice(k.slice(4)),'wide')).join('');modal.showModal()};return
+ q.onsuccess=()=>{modal.innerHTML='<h2>Copias locales</h2>'+btn('cancel','Cerrar','wide')+'<div id="copies">'+q.result.filter(k=>k!=='current').reverse().map(k=>btn('copy:'+k,k==='undo'?'Antes del último cambio':nice(k.slice(4)),'wide')).join('')+'</div>';paginate($('#copies'),5,0);modal.showModal()};return
  }
  if(op==='copy'){let q=db.transaction('data').objectStore('data').get(arg);q.onsuccess=()=>restore(q.result);return}
  if(op==='alert'){try{notice(await Notification.requestPermission()==='granted'?'Permiso concedido':'Permiso no concedido')}catch{notice('Prueba desde el icono instalado en la pantalla de inicio.')};return}
@@ -287,3 +304,50 @@ if('serviceWorker' in navigator){
   document.addEventListener('visibilitychange',check)
  }).catch(()=>{if(!sw.controller)notice('Sin caché offline. Comprueba la red.')})
 }
+
+function paginate(container,size,start){
+ const items=[...container.children]
+ if(items.length<=size)return
+ let index=start
+ const pager=document.createElement('div')
+ pager.className='pager'
+ pager.innerHTML='<button aria-label="Página anterior">‹</button><span></span><button aria-label="Página siguiente">›</button>'
+ const [prev,label,next]=pager.children
+ function show(){
+  items.forEach((el,k)=>el.hidden=Math.floor(k/size)!==index)
+  prev.disabled=index===0;next.disabled=(index+1)*size>=items.length
+  label.textContent=(index+1)+' / '+Math.ceil(items.length/size)
+  layout()
+ }
+ prev.onclick=()=>{index--;show()}
+ next.onclick=()=>{index++;show()}
+ container.before(pager)
+ show()
+}
+function layout(){
+ if(view.querySelector('.slideStage')||!view.clientWidth)return
+ view.style.zoom=1
+ const available=$('nav').getBoundingClientRect().top-$('header').getBoundingClientRect().bottom-5
+ if(available>0&&view.scrollHeight>available)view.style.zoom=available/view.scrollHeight
+}
+window.addEventListener('resize',layout)
+window.addEventListener('pageshow',layout)
+function fitDialog(el){
+ if(!el.open)return
+ el.style.zoom=1
+ if(el.scrollHeight>innerHeight*.9)el.style.zoom=innerHeight*.88/el.scrollHeight
+}
+document.querySelectorAll('dialog').forEach(el=>{
+ new MutationObserver(()=>fitDialog(el)).observe(el,{attributes:true,attributeFilter:['open'],childList:true})
+ window.addEventListener('resize',()=>fitDialog(el))
+})
+for(const type of ['gesturestart','gesturechange','gestureend','dblclick','wheel','touchmove']){
+ document.addEventListener(type,e=>{
+  if(type==='touchmove'&&e.touches.length>1)finger=null
+  if(e.cancelable)e.preventDefault()
+ },{passive:false,capture:true})
+}
+document.addEventListener('keydown',e=>{
+ if((e.metaKey||e.ctrlKey)&&['+','-','=','0'].includes(e.key))e.preventDefault()
+})
+
