@@ -202,12 +202,35 @@ body{--workBg:#b9efda;--extraBg:#bcdcff;--absenceBg:#e2d3ff;--vacBg:#ffd0c7}
 #punch b{line-height:1.18;font-size:15px;font-size:11.6cqi;white-space:nowrap;margin-top:3%}
 #punch.on b{font-size:15cqi}
 #credits .portrait{background:none;height:min(35dvh,270px);margin:22px 0 16px;container-type:size}
-.javi{position:relative;width:min(100cqw,100cqh);aspect-ratio:1}
+.javi{position:relative;width:min(94cqw,96cqh);aspect-ratio:1}
 .javi i{position:absolute;background:url('./profile.webp') no-repeat;background-size:200% 200%;clip-path:inset(.65%);animation-play-state:paused}
 .javi .body{inset:0 auto auto 15%;width:100%;height:100%}
-.javi .palm{width:67%;height:67%;left:0;top:-4%;background-position:left bottom;transform-origin:88% 51%;animation:waveBack 3.6s ease-in-out infinite paused}
-.javi .hand{width:81%;height:81%;left:6%;top:3%;background-position:right top;transform-origin:89% 31%;animation:waveFront 3.6s ease-in-out infinite paused}
-#credits.visible .javi i{animation-play-state:running}
+.javi .palm{width:67%;height:67%;left:0;top:-4%;background-position:left bottom;transform-origin:88% 51%;animation:waveBack 1.2s ease-in-out infinite paused}
+.javi .hand{width:81%;height:81%;left:6%;top:3%;background-position:right top;transform-origin:89% 31%;animation:waveFront 1.2s ease-in-out infinite paused}
+#credits.visible .javi,#credits.visible .javi i{animation-play-state:running}
 @keyframes waveBack{0%,100%{transform:rotate(-15deg)}50%{transform:rotate(3deg) scale(1.03)}}
 @keyframes waveFront{0%,100%{transform:rotate(-15deg)}50%{transform:rotate(-3deg) scale(1.05)}}
-@media(prefers-reduced-motion:reduce){.javi i{animation:none!important}.javi .hand{transform:rotate(-12deg)}}
+@media(prefers-reduced-motion:reduce){.javi,.javi i{animation:none!important}.javi .hand{transform:rotate(-12deg)}}
+.javi{transform-origin:65% 95%;animation:shuffle 1.2s ease-in-out infinite paused}
+.javi .shirt{clip-path:polygon(2% 21%,43% 21%,48% 19%,58% 19%,62% 21%,98% 21%,98% 58%,2% 58%)}
+.javi .head{clip-path:polygon(35% 1%,65% 1%,65% 18%,57% 19%,52% 23%,46% 21%,35% 19%);transform-origin:52% 20%;animation:nod 1.2s ease-in-out infinite paused}
+.javi .leftFoot{clip-path:polygon(1% 52%,50% 52%,50% 99.3%,1% 99.3%);transform-origin:44% 55%;animation:stepLeft .6s ease-in-out infinite paused}
+.javi .rightFoot{clip-path:polygon(50% 52%,99% 52%,99% 99.3%,50% 99.3%);transform-origin:57% 55%;animation:stepRight .6s ease-in-out infinite paused}
+@keyframes shuffle{
+ 0%,100%{transform:translateX(-2%) rotate(-2deg)}
+ 25%,75%{transform:scaleY(.965)}
+ 50%{transform:translateX(2%) rotate(2deg)}
+}
+@keyframes nod{
+ 0%,50%,100%{transform:rotate(0)}
+ 25%{transform:translate(-1%,2%) rotate(-17deg) scaleY(.91)}
+ 75%{transform:translate(1.7%,2.2%) rotate(10deg) scaleY(.86)}
+}
+@keyframes stepLeft{
+ 0%,50%,100%{transform:rotate(0)}
+ 24%{transform:rotate(-12deg) scaleY(.81)}
+}
+@keyframes stepRight{
+ 0%,50%,100%{transform:rotate(0)}
+ 74%{transform:rotate(12deg) scaleY(.81)}
+}
