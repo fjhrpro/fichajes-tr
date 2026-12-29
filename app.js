@@ -98,7 +98,7 @@ function calendar(){
  else html+='<div class="row">'+(level?btn('back',level===1?'‹ Año':'‹ Mes'):'')+btn('today','Hoy')+'</div>'
  html+='<div class="period row">'+btn('prev','‹')+'<h2>'+(turn||level===1?heading(d):level===0?y:nice(d))+'</h2>'+btn('next','›')+'</div>'
  if(!turn&&!level)html+='<div class="year">'+months.map((v,i)=>{let a=y+'-'+pad(i+1);return btn('month:'+a,v+grid(a,rs,true),today().startsWith(a)?'today':'')}).join('')+'</div>'
- else if(turn||level===1)html+='<section>'+grid(m,rs)+'</section>'
+ else if(turn||level===1)html+=(turn?'<section class="turnMonth">':'<section>')+grid(m,rs)+'</section>'
  else {
  html+='<div class="intervals">';for(let a of rs[d]?.parts??[])html+='<section>'+row('Entrada',stamp(a.a).replace('T',' '))+row('Salida',a.b===null?'En curso':stamp(a.b).replace('T',' '))+row('En esta fecha',dur(a.seconds))+btn('edit:'+a.i,'Editar intervalo')+'</section>'
  html+='</div>';if(!rs[d]&&d<today()&&x.plans.length){
@@ -241,6 +241,24 @@ document.onclick=async e=>{
  let n=op==='prev'?-1:1
  let z=page==='history'&&level===2?shift(focusDay,n):new Date(Date.UTC(+focusDay.slice(0,4),+focusDay.slice(5,7)-1+n*(page==='history'&&!level?12:1),1)).toISOString().slice(0,10)
  if(z.startsWith('20')){
+  if(page==='turn'){
+   focusDay=z
+   view.querySelector('.period h2').textContent=heading(z)
+   const host=view.querySelector('.turnMonth')
+   const previous=host.querySelector('.grid:last-child')
+   host.innerHTML=grid(z.slice(0,7),{})
+   const current=host.firstElementChild
+   current.classList.add('calendarArea')
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    previous.inert=true
+    previous.setAttribute('aria-hidden','true')
+    host.prepend(previous)
+    const timing={duration:310,easing:'cubic-bezier(.22,.7,.25,1)'}
+    previous.animate([{transform:'translateX(0)'},{transform:'translateX('+(-n*110)+'%)',opacity:0}],timing).onfinish=()=>previous.remove()
+    current.animate([{transform:'translateX('+(n*110)+'%)'},{transform:'translateX(0)'}],timing)
+   }
+   return
+  }
   const old=view.cloneNode(true),w=view.clientWidth;old.style.zoom=1;old.querySelectorAll('.slideStage > :first-child').forEach(n=>n.remove())
   focusDay=z;render()
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
