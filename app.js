@@ -32,11 +32,17 @@ function save(y,done){
 function tone(up){try{audio??=new AudioContext();audio.resume();let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.connect(g).connect(audio.destination);o.frequency.value=up?450:900;o.frequency.linearRampToValueAtTime(up?900:450,t+.19);g.gain.value=.16;g.gain.exponentialRampToValueAtTime(.001,t+.22);o.start();o.stop(t+.23)}catch{}}
 const btn=(op,text,c='')=>'<button class="'+c+'" data-op="'+op+'">'+text+'</button>',row=(a,b)=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>'
 const active=()=>x.logs.at(-1)?.[1]===null, heading=d=>months[+d.slice(5,7)-1]+' '+d.slice(0,4)
+function updateHeading(){
+ const d=today()
+ const label=!curtain.inert?'Ajustes':page==='history'?'Histórico':page==='turn'?'Turno de libranza':['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][week(d)]+', '+ +d.slice(-2)+' de '+heading(d).split(' ')[0].toLowerCase()
+ if($('#pageTitle').textContent!==label)$('#pageTitle').textContent=label
+}
 function render(){
+ updateHeading()
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.op===page))
  document.body.classList.toggle('clock',page==='clock')
  if(page==='clock'){
- view.innerHTML='<div class="center"><h1 id="date"></h1><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i><i id="extra"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section id="journal"><b>Movimientos de hoy</b><div id="moves" tabindex="0"></div></section>'
+ view.innerHTML='<div class="center"><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i><i id="extra"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section id="journal"><b>Movimientos de hoy</b><div id="moves" tabindex="0"></div></section>'
  }
  else calendar()
  tick()
@@ -51,13 +57,13 @@ function tick(){
  notice(message);tone(true)
  if(window.Notification?.permission==='granted')navigator.serviceWorker?.ready.then(reg=>reg.showNotification('Fichajes TR',{body:message,tag:d})).catch(()=>{})
  }
- if(!modal.open&&x.plans.length&&reviewed!==d&&!busy){
+ if(credits.inert&&!modal.open&&x.plans.length&&reviewed!==d&&!busy){
   reviewed=d
   const prev=shift(d,-1)
   if(missing(prev)&&(!x.since||prev>=x.since))ask(prev,true)
  }
  if(page!=='clock')return
- $('#date').textContent=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][week(d)]+', '+ +d.slice(-2)+' de '+heading(d).split(' ')[0].toLowerCase()
+ updateHeading()
  $('#total').textContent=dur(s);$('#total').className=s>goal?'red':''
  const extra=$('#extra')
  const overtime=Math.max(0,s-goal)
@@ -93,7 +99,7 @@ function grid(m,rows,mini=false){
 }
 function calendar(){
  let turn=page==='turn',d=focusDay,m=d.slice(0,7),y=m.slice(0,4),rs=turn?{}:records(x),p=x.plans.at(-1)
- let html='<h1>'+(turn?'Turno de libranza':'Histórico')+'</h1>'
+ let html=''
  if(turn)html+='<section><select aria-label="Tipo de turno" id="mode">'+modes.map((v,i)=>'<option '+(i===mode?'selected':'')+'>'+v+'</option>').join('')+'</select>'+['Marca el primer miércoles o sábado de tu próxima libranza.','Libras sábados y domingos.','Toca cada fecha para marcar o quitar la libranza.'][mode]+'</section>'
  else html+='<div class="row">'+(level?btn('back',level===1?'‹ Año':'‹ Mes'):'')+btn('today','Hoy')+'</div>'
  html+='<div class="period row">'+btn('prev','‹')+'<h2>'+(turn||level===1?heading(d):level===0?y:nice(d))+'</h2>'+btn('next','›')+'</div>'
@@ -118,6 +124,24 @@ function calendar(){
  view.querySelectorAll('.period,.year,.grid,.intervals').forEach(el=>el.classList.add('calendarArea'))
 
 }
+const infoButton=$('#infoButton'),credits=$('#credits'),shade=$('#shade')
+function positionCredits(){
+ const top=$('header').getBoundingClientRect().bottom
+ credits.style.top=shade.style.top=top+'px'
+}
+function info(show){
+ positionCredits()
+ infoButton.setAttribute('aria-expanded',String(show))
+ credits.inert=!show
+ credits.classList.toggle('visible',show)
+ shade.hidden=!show
+ if(show)$('#closeInfo').focus({preventScroll:true})
+ else infoButton.focus({preventScroll:true})
+}
+infoButton.onclick=()=>info(credits.inert)
+$('#closeInfo').onclick=shade.onclick=()=>info(false)
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!credits.inert)info(false)})
+window.addEventListener('resize',positionCredits)
 const gear=$('[data-op="settings"]')
 const curtain=document.createElement('aside'),panel=document.createElement('div')
 curtain.id='preferences'
@@ -144,6 +168,7 @@ function togglePanel(show){
  panelMotion=null
  if(show){settings(panel);sizePanel()}
  curtain.inert=!show
+ updateHeading()
  view.inert=show
  gear.setAttribute('aria-expanded',String(show))
  curtain.classList.add('shown')
@@ -158,7 +183,7 @@ function togglePanel(show){
  running.onfinish=()=>{if(panelMotion===running){finish();running.cancel()}}
 }
 function settings(view){
- view.innerHTML='<h1>Ajustes</h1><section><h2>Datos de este dispositivo</h2><p>Guarda una copia en Archivos antes de borrar la app, cambiar de navegador o de teléfono. Los datos no se sincronizan con GitHub.</p>'+btn('backup','Guardar copia JSON','wide primary')+'<label class="file">Importar copia JSON<input type="file" id="import" accept=".json" hidden style="display:none"></label>'+btn('restore','Copias locales','wide')+'<small>Hasta 30 días con cambios. Si borras los datos de la app, se perderán también estas copias.</small></section><section><h2>Aviso de jornada</h2>La app revisa la ausencia de ayer al abrirla o volver a ella. Los motivos se guardan solo en este dispositivo. El mensaje de jornada y el sonido se activan al superar 7 h 30 min con la aplicación visible. Con el teléfono bloqueado o la app cerrada el aviso puede esperar hasta que vuelvas.'+btn('alert','Permitir notificaciones','wide')+'</section><details><summary>Instalación y privacidad</summary><p>En Safari pulsa Compartir → Añadir a pantalla de inicio → Abrir como app web. Abre desde el icono antes de fichar. Deja que termine la primera carga con conexión.</p>Registro personal independiente. No comunica fichajes al empleador ni recoge la ubicación.</details>'
+ view.innerHTML='<section><h2>Datos de este dispositivo</h2><p>Guarda una copia en Archivos antes de borrar la app, cambiar de navegador o de teléfono. Los datos no se sincronizan con GitHub.</p>'+btn('backup','Guardar copia JSON','wide primary')+'<label class="file">Importar copia JSON<input type="file" id="import" accept=".json" hidden style="display:none"></label>'+btn('restore','Copias locales','wide')+'<small>Hasta 30 días con cambios. Si borras los datos de la app, se perderán también estas copias.</small></section><section><h2>Aviso de jornada</h2>La app revisa la ausencia de ayer al abrirla o volver a ella. Los motivos se guardan solo en este dispositivo. El mensaje de jornada y el sonido se activan al superar 7 h 30 min con la aplicación visible. Con el teléfono bloqueado o la app cerrada el aviso puede esperar hasta que vuelvas.'+btn('alert','Permitir notificaciones','wide')+'</section><details><summary>Instalación y privacidad</summary><p>En Safari pulsa Compartir → Añadir a pantalla de inicio → Abrir como app web. Abre desde el icono antes de fichar. Deja que termine la primera carga con conexión.</p>Registro personal independiente. No comunica fichajes al empleador ni recoge la ubicación.</details>'
  const sections=[...view.querySelectorAll('section,details')]
  const tabs=document.createElement('div')
  tabs.className='settingTabs'
@@ -229,7 +254,7 @@ document.onclick=async e=>{
  y.absences??={};y.absences[pendingDay]=i
  return save(y,()=>notice('Motivo registrado · '+nice(pendingDay)))
  }
- if(op==='settings')return togglePanel(curtain.inert)
+ if(op==='settings'){if(!credits.inert)info(false);return togglePanel(curtain.inert)}
  if(['clock','history','turn'].includes(op)){togglePanel(false);page=op;focusDay=today();level=0;mode=x.plans.at(-1)?.mode??0;scrollTo(0,0)}
  if(op==='punch'){
  let entering=!active();tone(entering)
@@ -322,7 +347,7 @@ if('serviceWorker' in navigator){
  const [accept,later]=box.querySelectorAll('button')
  const offer=()=>{
   const worker=registration?.waiting
-  if(!worker||!sw.controller||worker===offered||!x||busy||document.hidden||modal.open||box.open)return
+  if(!worker||!sw.controller||worker===offered||!x||busy||document.hidden||modal.open||!credits.inert||box.open)return
   offered=worker
   box.showModal()
  }
