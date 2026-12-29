@@ -28,13 +28,11 @@ Acepta la bienvenida para abrir **Turno de libranza**. Desliza el calendario a i
 - **Área técnica**. Marca el miércoles o sábado que inicia una libranza. Se repiten 3 días libres de miércoles a viernes, 7 trabajados, 4 libres de sábado a martes y 7 trabajados.
 - **Fines de semana**. Sábados y domingos libres.
 - **Personalizado**. Toca fechas para marcar o quitar días libres, también en meses anteriores.
-- **Marcar festivos**. Introduce los festivos de tu calendario laboral. Esta vista muestra solo los festivos. Pulsa **Volver a libranzas** para ver el conjunto. No se descargan calendarios oficiales.
-
-El turno seleccionado se aplica a todo el histórico. Cambiarlo o mover la referencia recalcula los DDT sin modificar las entradas ni las salidas. En Área técnica debes elegir una referencia para aplicar el cambio. Los festivos se mantienen al cambiar de turno.
+El turno seleccionado se aplica a todo el histórico. Cambiarlo o mover la referencia recalcula los DDT sin modificar las entradas ni las salidas. En Área técnica debes elegir una referencia para aplicar el cambio. Los festivos marcados en versiones anteriores se conservan. Una recuperación de festivo es una ausencia, no un DDT.
 
 ## Registrar una jornada
 
-Pulsa **Fichar** al entrar y de nuevo al salir. El botón verde iluminado indica un intervalo abierto. Puedes cerrar la aplicación y volver más tarde. El parcial mide el último intervalo y el acumulado suma los tramos de hoy. Al final verás primero los movimientos más recientes. La flecha verde hacia la derecha marca una entrada y la roja hacia la izquierda, una salida. La duración aparece en la entrada activa o en la salida al finalizar.
+Pulsa **Fichar** al entrar y de nuevo al salir. El botón verde iluminado indica un intervalo abierto. Puedes cerrar la aplicación y volver más tarde. El parcial mide el último intervalo y el acumulado suma los tramos de hoy. Al final verás primero los movimientos más recientes. La flecha verde hacia la derecha marca una entrada y la roja hacia la izquierda, una salida. La entrada muestra la duración en vivo. Al salir, ambas líneas muestran la misma duración del intervalo y se suma una sola vez.
 
 Al superar 7 h 30 min el acumulado pasa a rojo. El aviso se comprueba con la app visible. Con el teléfono bloqueado o la app cerrada no se garantiza un aviso hasta volver a abrirla. Los sonidos dependen de los ajustes del dispositivo.
 
@@ -42,9 +40,15 @@ Al superar 7 h 30 min el acumulado pasa a rojo. El aviso se comprueba con la app
 - **Nocturna**. Fecha con actividad entre las 00:00 y las 07:00, aunque la entrada fuera el día anterior.
 - Se utiliza la hora de Madrid. Un intervalo de 23:30 a 01:00 suma 30 minutos al primer día y una hora al segundo. En el cambio de octubre, la edición de una hora repetida interpreta la primera aparición.
 
+## Si ayer no fichaste
+
+Al abrir la aplicación o volver a ella se comprueba si ayer era laborable y no hubo actividad. Si olvidaste fichar, elige la primera opción para añadir la entrada y la salida de ayer. También puedes registrar recuperación de festivos, baja laboral o ausencia justificada. No se asignan horas ficticias. En Histórico puedes corregir el motivo o añadir un fichaje que lo sustituye. Los motivos se incluyen en la copia JSON. Guarda las copias en privado.
+
+En Ajustes puedes permitir notificaciones del sistema. Con la app cerrada no hay envío programado. La pregunta también aparece dentro de la aplicación sin permisos.
+
 ## Consultar, corregir y exportar
 
-En **Histórico**, elige año, mes y día. Pulsa **Hoy** para ir directamente a la fecha actual. Puedes añadir, editar y eliminar intervalos. Deja la salida vacía para mantener un intervalo activo. El balance compara las horas con 7 h 30 min por fecha trabajada, incluidos DDT. Es orientativo y no calcula las horas extraordinarias de convenio.
+En **Histórico**, elige año, mes y día. Desliza a izquierda o derecha para avanzar o retroceder un año, mes o día según la vista. Pulsa **Hoy** para ir directamente a la fecha actual. Puedes añadir, editar y eliminar intervalos. Deja la salida vacía para mantener un intervalo activo. El balance compara las horas con 7 h 30 min por fecha trabajada, incluidos DDT. Es orientativo y no calcula las horas extraordinarias de convenio.
 
 Usa **Exportar CSV** para abrir el periodo en Excel o **Imprimir / PDF** para guardarlo mediante el diálogo del sistema.
 
