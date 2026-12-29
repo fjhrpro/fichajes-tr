@@ -85,3 +85,10 @@ header svg{transition:transform .34s}
 header [aria-expanded=true] svg{transform:rotate(90deg)}
 @media(prefers-reduced-motion:reduce){#preferences,header svg{transition:none}}
 @media print{#preferences{display:none}}
+
+.track{display:flex;overflow:hidden}
+.track i{border-radius:0}
+#extra{background:#ff4357;min-width:3px;flex-shrink:0}
+#extra[hidden]{display:none}
+@keyframes overtimePulse{0%,100%{opacity:1}50%{opacity:.32}}
+@media(prefers-reduced-motion:no-preference){#extra.blinking{animation:overtimePulse 1.5s ease-in-out infinite}}

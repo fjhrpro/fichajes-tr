@@ -36,7 +36,7 @@ function render(){
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.op===page))
  document.body.classList.toggle('clock',page==='clock')
  if(page==='clock'){
- view.innerHTML='<div class="center"><h1 id="date"></h1><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section id="journal"><b>Movimientos de hoy</b><div id="moves" tabindex="0"></div></section>'
+ view.innerHTML='<div class="center"><h1 id="date"></h1><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i><i id="extra"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section id="journal"><b>Movimientos de hoy</b><div id="moves" tabindex="0"></div></section>'
  }
  else calendar()
  tick()
@@ -59,7 +59,12 @@ function tick(){
  if(page!=='clock')return
  $('#date').textContent=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][week(d)]+', '+ +d.slice(-2)+' de '+heading(d).split(' ')[0].toLowerCase()
  $('#total').textContent=dur(s);$('#total').className=s>goal?'red':''
- $('#bar').style.width=Math.min(100,s/270)+'%'
+ const extra=$('#extra')
+ const overtime=Math.max(0,s-goal)
+ extra.hidden=!overtime
+ extra.style.width=(100*overtime/Math.max(goal,s))+'%'
+ extra.classList.toggle('blinking',overtime>0&&active())
+ $('#bar').style.width=(100*Math.min(s,goal)/Math.max(goal,s))+'%'
  $('#left').textContent=s>goal?'Objetivo superado · +'+dur(s-goal):'Objetivo 7 h 30 min · Faltan '+dur(goal-s)
  $('#flags').innerHTML=(rest(d,x)?r?'<span class="red">DDT</span> ':'Día de libranza ':'')+(r?.night?'<span class="blue">JORNADA NOCTURNA</span>':'')
  const moves=$('#moves'), key=d+'-'+x.rev
