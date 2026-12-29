@@ -36,7 +36,7 @@ function render(){
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.op===page))
  document.body.classList.toggle('clock',page==='clock')
  if(page==='clock'){
- view.innerHTML='<div class="center"><h1 id="date"></h1><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section>'+row('Parcial','<span id="part"></span>')+row(active()?'Entrada':'Última salida','<span id="since"></span>')+'</section>'+'<section id="journal"><b>Movimientos de hoy</b><div id="moves" tabindex="0"></div></section>'
+ view.innerHTML='<div class="center"><h1 id="date"></h1><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section id="journal"><b>Movimientos de hoy</b><div id="moves" tabindex="0"></div></section>'
  }
  else calendar()
  tick()
@@ -61,8 +61,6 @@ function tick(){
  $('#total').textContent=dur(s);$('#total').className=s>goal?'red':''
  $('#bar').style.width=Math.min(100,s/270)+'%'
  $('#left').textContent=s>goal?'Objetivo superado · +'+dur(s-goal):'Objetivo 7 h 30 min · Faltan '+dur(goal-s)
- $('#part').textContent=dur(last?Math.max(0,(last[1]??t)-last[0]):0)
- $('#since').textContent=last?stamp(last[1]??last[0]).slice(11):'—'
  $('#flags').innerHTML=(rest(d,x)?r?'<span class="red">DDT</span> ':'Día de libranza ':'')+(r?.night?'<span class="blue">JORNADA NOCTURNA</span>':'')
  const moves=$('#moves'), key=d+'-'+x.rev
  if(moves.dataset.key!==key){
@@ -74,7 +72,7 @@ function tick(){
    if(a.b!==null)events.push(line(false,stamp(a.b).slice(11),'Salida',dur(a.b-a.a)))
   }
   moves.previousElementSibling?.classList.contains("pager")&&moves.previousElementSibling.remove();moves.innerHTML=events.reverse().join('')||'<p>Aún no hay fichajes hoy.</p>'
-  moves.dataset.key=key;paginate(moves,3,0);layout()
+  moves.dataset.key=key;paginate(moves,5,0);layout()
  }
  if($('#running'))$('#running').textContent=dur(Math.max(0,t-last[0]))
 }

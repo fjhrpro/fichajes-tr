@@ -69,7 +69,7 @@ dialog{max-height:90dvh;overflow:auto}
  }
 }
 @media print{main{zoom:1!important}.pager{display:none!important}.intervals section[hidden]{display:block}}
-@media screen{#moves{height:120px}.movement{height:40px}#moves p{margin:0}.clock #journal{margin-bottom:0}body:not(.clock) details summary{display:none}}
+@media screen{#moves{height:200px}.movement{height:40px}#moves p{margin:0}.clock #journal{margin-bottom:0}body:not(.clock) details summary{display:none}}
 #toast{pointer-events:none}
 header{position:relative;background:var(--bg);z-index:4}
 nav{z-index:4}
