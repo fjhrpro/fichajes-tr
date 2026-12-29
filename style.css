@@ -201,3 +201,13 @@ body{--workBg:#b9efda;--extraBg:#bcdcff;--absenceBg:#e2d3ff;--vacBg:#ffd0c7}
 #punch .punchIcon{display:block;width:44%;height:44%;margin:-5% auto 0}
 #punch b{line-height:1.18;font-size:15px;font-size:11.6cqi;white-space:nowrap;margin-top:3%}
 #punch.on b{font-size:15cqi}
+#credits .portrait{background:none;height:min(35dvh,270px);margin:22px 0 16px;container-type:size}
+.javi{position:relative;width:min(100cqw,100cqh);aspect-ratio:1}
+.javi i{position:absolute;background:url('./profile.webp') no-repeat;background-size:200% 200%;clip-path:inset(.65%);animation-play-state:paused}
+.javi .body{inset:0 auto auto 15%;width:100%;height:100%}
+.javi .palm{width:67%;height:67%;left:0;top:-4%;background-position:left bottom;transform-origin:88% 51%;animation:waveBack 3.6s ease-in-out infinite paused}
+.javi .hand{width:81%;height:81%;left:6%;top:3%;background-position:right top;transform-origin:89% 31%;animation:waveFront 3.6s ease-in-out infinite paused}
+#credits.visible .javi i{animation-play-state:running}
+@keyframes waveBack{0%,100%{transform:rotate(-15deg)}50%{transform:rotate(3deg) scale(1.03)}}
+@keyframes waveFront{0%,100%{transform:rotate(-15deg)}50%{transform:rotate(-3deg) scale(1.05)}}
+@media(prefers-reduced-motion:reduce){.javi i{animation:none!important}.javi .hand{transform:rotate(-12deg)}}
