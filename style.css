@@ -110,3 +110,11 @@ header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;z-inde
 @media(max-height:460px){.portrait{display:none}#credits{padding-block:6px}}
 @media(prefers-reduced-motion:reduce){#credits{transition:none}}
 @media print{#credits,#shade{display:none}}
+
+#updateNotice{position:fixed;inset:0;margin:auto;width:fit-content;max-width:min(340px,calc(100vw - 28px));height:fit-content;max-height:90dvh;padding:18px;border-radius:20px;box-shadow:0 12px 40px #001c1933}
+#updateNotice h2{margin:0;font-size:18px;line-height:1.25}
+#updateNotice p{margin:9px 0 15px;font-size:15px;line-height:1.4;text-wrap:pretty}
+.updateActions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.updateActions button{width:fit-content;flex:none;min-height:44px;padding:8px 12px;font-size:15px;font-weight:600}
+.updateActions button:last-child{background:var(--bg)}
+@media(max-width:350px){#updateNotice{padding:14px}.updateActions button{font-size:14px;padding-inline:8px}}

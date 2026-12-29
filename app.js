@@ -342,8 +342,9 @@ if('serviceWorker' in navigator){
  const sw=navigator.serviceWorker
  let registration,offered,applying=false
  const box=document.createElement('dialog')
+ box.id='updateNotice'
  document.body.append(box)
- box.innerHTML='<h2>Nueva versión disponible</h2><p>¿Quieres actualizar Fichajes TR? Se conservarán el turno, el histórico y cualquier fichaje en curso.</p><button class="wide primary">Actualizar ahora</button><button class="wide">Más tarde</button>'
+ box.innerHTML='<h2>Nueva versión disponible</h2><p>¿Quieres actualizar Fichajes TR? Se conservarán el turno, el histórico y cualquier fichaje en curso.</p><div class="updateActions"><button class="primary">Actualizar ahora</button><button>Más tarde</button></div>'
  const [accept,later]=box.querySelectorAll('button')
  const offer=()=>{
   const worker=registration?.waiting
