@@ -136,12 +136,26 @@ function sizePanel(){
  if(panel.scrollHeight>space&&space>5)panel.style.zoom=(space-4)/panel.scrollHeight
 }
 window.addEventListener('resize',sizePanel)
+let panelMotion=null
 function togglePanel(show){
+ if(!show&&curtain.inert)return
+ const from=panelMotion?getComputedStyle(curtain).transform:show?'translateY(-100%)':'translateY(0)'
+ panelMotion?.cancel()
+ panelMotion=null
  if(show){settings(panel);sizePanel()}
  curtain.inert=!show
  view.inert=show
  gear.setAttribute('aria-expanded',String(show))
- curtain.classList.toggle('shown',show)
+ curtain.classList.add('shown')
+ function finish(){
+  curtain.classList.toggle('shown',show)
+  panelMotion=null
+ }
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return}
+ panelMotion=curtain.animate([{transform:from},{transform:show?'translateY(0)':'translateY(-100%)'}],
+  {duration:400,easing:'cubic-bezier(.42,0,.58,1)',fill:'forwards'})
+ const running=panelMotion
+ running.onfinish=()=>{if(panelMotion===running){finish();running.cancel()}}
 }
 function settings(view){
  view.innerHTML='<h1>Ajustes</h1><section><h2>Datos de este dispositivo</h2><p>Guarda una copia en Archivos antes de borrar la app, cambiar de navegador o de teléfono. Los datos no se sincronizan con GitHub.</p>'+btn('backup','Guardar copia JSON','wide primary')+'<label class="file">Importar copia JSON<input type="file" id="import" accept=".json" hidden style="display:none"></label>'+btn('restore','Copias locales','wide')+'<small>Hasta 30 días con cambios. Si borras los datos de la app, se perderán también estas copias.</small></section><section><h2>Aviso de jornada</h2>La app revisa la ausencia de ayer al abrirla o volver a ella. Los motivos se guardan solo en este dispositivo. El mensaje de jornada y el sonido se activan al superar 7 h 30 min con la aplicación visible. Con el teléfono bloqueado o la app cerrada el aviso puede esperar hasta que vuelvas.'+btn('alert','Permitir notificaciones','wide')+'</section><details><summary>Instalación y privacidad</summary><p>En Safari pulsa Compartir → Añadir a pantalla de inicio → Abrir como app web. Abre desde el icono antes de fichar. Deja que termine la primera carga con conexión.</p>Registro personal independiente. No comunica fichajes al empleador ni recoge la ubicación.</details>'
