@@ -1,15 +1,21 @@
-const $=s=>document.querySelector(s), view=$('#view'), modal=$('#modal'), modes=['XJV/SDLM','Fines de semana','Personalizado'], months='Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre'.split(' ')
-let db,x,page='clock',focusDay=today(),level=0,mode,audio,busy=false,lastAlert='',timer,offline=false
+const $=s=>document.querySelector(s), view=$('#view'), modal=$('#modal'), modes=['Área técnica','Fines de semana','Personalizado'], months='Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre'.split(' ')
+let db,x,page='clock',focusDay=today(),level=0,mode,audio,busy=false,lastAlert='',timer,holidays=false
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('tr-pwa-v1'):null
 function notice(s){clearTimeout(timer);$('#toast').textContent=s;$('#toast').hidden=false;timer=setTimeout(()=>$('#toast').hidden=true,6500)}
 const open=indexedDB.open('FichajesTR-web',1)
 open.onupgradeneeded=()=>open.result.createObjectStore('data')
 open.onerror=()=>view.textContent='No hay acceso al almacenamiento. Comprueba los permisos y sal del modo privado.'
 open.onsuccess=()=>{db=open.result;load()}
-function load(){let q=db.transaction('data').objectStore('data').get('current');q.onsuccess=()=>{x=q.result??{v:1,logs:[],plans:[],free:[],rev:0};mode=x.plans.at(-1)?.mode??0;render()}}
+function load(){let q=db.transaction('data').objectStore('data').get('current');q.onsuccess=()=>{x=q.result??{v:1,logs:[],plans:[],free:[],rev:0};mode=x.plans.at(-1)?.mode??0;render()
+ if(!x.welcomed&&!x.plans.length&&!modal.open){
+ modal.innerHTML='<h2>Bienvenido a Fichajes TR</h2><p>Introduce tu turno de libranza para que podamos identificar los días libres que trabajes (DDT). Podrás cambiarlo cuando quieras sin perder tus fichajes.</p>'+btn('welcome','Aceptar','primary wide')
+ modal.showModal()
+ }
+}}
 if(channel)channel.onmessage=()=>{modal.close();load()}
 function save(y,done){
  if(busy)return
+ y.welcomed=true
  try{validate(y)}catch(e){alert(e.message);return}
  busy=true
  let tx=db.transaction('data','readwrite'),st=tx.objectStore('data'),q=st.get('current')
@@ -26,8 +32,9 @@ const btn=(op,text,c='')=>'<button class="'+c+'" data-op="'+op+'">'+text+'</butt
 const active=()=>x.logs.at(-1)?.[1]===null, heading=d=>months[+d.slice(5,7)-1]+' '+d.slice(0,4)
 function render(){
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.op===page))
+ document.body.classList.toggle('clock',page==='clock')
  if(page==='clock'){
- view.innerHTML='<div class="center"><h1 id="date"></h1><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section>'+row('Parcial','<span id="part"></span>')+row(active()?'Entrada':'Última salida','<span id="since"></span>')+'</section>'+(x.plans.length?'':btn('turn','Configurar turno de libranza','wide'))+'<small id="hint"></small>'
+ view.innerHTML='<div class="center"><h1 id="date"></h1><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section>'+row('Parcial','<span id="part"></span>')+row(active()?'Entrada':'Última salida','<span id="since"></span>')+'</section>'+'<section id="journal"><b>Movimientos de hoy</b><div id="moves" tabindex="0"></div></section>'
  }else if(page==='settings')settings()
  else calendar()
  tick()
@@ -49,22 +56,34 @@ function tick(){
  $('#part').textContent=dur(last?Math.max(0,(last[1]??t)-last[0]):0)
  $('#since').textContent=last?stamp(last[1]??last[0]).slice(11):'—'
  $('#flags').innerHTML=(rest(d,x)?r?'<span class="red">DDT</span> ':'Día de libranza ':'')+(r?.night?'<span class="blue">JORNADA NOCTURNA</span>':'')
- $('#hint').textContent=(offline?'Disponible sin conexión · ':'')+'Hora de Madrid · Aviso con la app visible'
+ const moves=$('#moves'), key=d+'-'+x.rev
+ if(moves.dataset.key!==key){
+  const events=[]
+  for(const a of r?.parts??[]){
+   const line=(inward,time,title,value)=>'<div class="movement"><b class="'+(inward?'good':'red')+'">'+(inward?'→':'←')+'</b><span>'+title+'</span><time>'+time+'</time><strong>'+value+'</strong></div>'
+   const carry=date(a.a)!==d
+   events.push(line(true,stamp(a.a).slice(11),carry?'Entrada '+nice(date(a.a)).slice(0,5):'Entrada',a.b===null?'<span id="running"></span>':'—'))
+   if(a.b!==null)events.push(line(false,stamp(a.b).slice(11),'Salida',dur(a.b-a.a)))
+  }
+  moves.innerHTML=events.reverse().join('')||'<p>Aún no hay fichajes hoy.</p>'
+  moves.dataset.key=key;moves.scrollTop=0
+ }
+ if($('#running'))$('#running').textContent=dur(Math.max(0,t-last[0]))
 }
 setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db&&!modal.open)load()})
 function grid(m,rows,mini=false){
  let d=m+'-01',html='<div class="grid">'+[...'LMXJVSD'].map(v=>'<span>'+v+'</span>').join('')+'<i></i>'.repeat(week(d))
  for(;d.startsWith(m);d=shift(d,1)){
- let r=rows[d],c=(rest(d,x)?'free ':'')+(d===today()?'today ':'')+(r?'worked '+(r.off?'ddt ':'')+(r.night?'night ':''):'')
+ let r=rows[d],c=((page==='turn'&&holidays?x.holidays?.includes(d):rest(d,x))?'free ':'')+(d===today()?'today ':'')+(r?'worked '+(r.off?'ddt ':'')+(r.night?'night ':''):'')
  let n=+d.slice(-2)
- html+=mini?'<div class="'+c+'">'+n+'</div>':'<button aria-label="'+nice(d)+'" class="'+c+'" data-op="day:'+d+'" '+(page==='turn'&&(mode===1||d<today()||mode===0&&![2,5].includes(week(d)))?'disabled':'')+'>'+n+'</button>'
+ html+=mini?'<div class="'+c+'">'+n+'</div>':'<button aria-label="'+nice(d)+'" class="'+c+'" data-op="day:'+d+'" '+(page==='turn'&&!holidays&&(mode===1||mode===0&&![2,5].includes(week(d)))?'disabled':'')+'>'+n+'</button>'
  }
  return html+'</div>'
 }
 function calendar(){
- let turn=page==='turn',d=focusDay,m=d.slice(0,7),y=m.slice(0,4),rs=records(x),p=x.plans.at(-1)
+ let turn=page==='turn',d=focusDay,m=d.slice(0,7),y=m.slice(0,4),rs=turn?{}:records(x),p=x.plans.at(-1)
  let html='<h1>'+(turn?'Turno de libranza':'Histórico')+'</h1>'
- if(turn)html+='<section><select aria-label="Tipo de turno" id="mode">'+modes.map((v,i)=>'<option '+(i===mode?'selected':'')+'>'+v+'</option>').join('')+'</select>'+['Marca el primer miércoles o sábado de tu próxima libranza. Ciclo de 3 libres, 7 trabajados, 4 libres y 7 trabajados.'+(p?.mode===0?' Referencia · '+nice(p.a):' Pendiente de fecha.'),'Libras sábados y domingos.','Toca cada fecha para marcar o quitar la libranza.'][mode]+'<p>Los cambios se aplican desde hoy.</p></section>'
+ if(turn)html+='<section><select aria-label="Tipo de turno" id="mode">'+modes.map((v,i)=>'<option '+(i===mode?'selected':'')+'>'+v+'</option>').join('')+'</select>'+['Marca el primer miércoles o sábado de tu próxima libranza. Ciclo de 3 libres, 7 trabajados, 4 libres y 7 trabajados.'+(p?.mode===0?' Referencia · '+nice(p.a):' Pendiente de fecha.'),'Libras sábados y domingos.','Toca cada fecha para marcar o quitar la libranza.'][mode]+'</section>'+btn('holidays',holidays?'Volver a libranzas':'Marcar festivos','wide '+(holidays?'primary':''))+(holidays?'<small>Marca o desmarca festivos. Solo se resaltan los festivos en esta vista.</small>':'')
  else html+='<div class="row">'+(level?btn('back',level===1?'‹ Año':'‹ Mes'):'')+btn('today','Hoy')+'</div>'
  html+='<div class="row">'+btn('prev','‹')+'<h2>'+(turn||level===1?heading(d):level===0?y:nice(d))+'</h2>'+btn('next','›')+'</div>'
  if(!turn&&!level)html+='<div class="year">'+months.map((v,i)=>{let a=y+'-'+pad(i+1);return btn('month:'+a,v+grid(a,rs,true),today().startsWith(a)?'today':'')}).join('')+'</div>'
@@ -73,7 +92,7 @@ function calendar(){
  for(let a of rs[d]?.parts??[])html+='<section>'+row('Entrada',stamp(a.a).replace('T',' '))+row('Salida',a.b===null?'En curso':stamp(a.b).replace('T',' '))+row('En esta fecha',dur(a.seconds))+btn('edit:'+a.i,'Editar intervalo')+'</section>'
  html+=btn('edit:-1','+ Añadir intervalo','wide')
  }
- if(turn||level!==2)html+='<p>🟧 Libranza · 🟢 Trabajo · 🔴 DDT · 🔵 Nocturna</p>'
+ if(!turn&&level!==2)html+='<p>🟧 Libranza · 🟢 Trabajo · 🔴 DDT · 🔵 Nocturna</p>'
  if(!turn){
  let prefix=[y,m,d][level],days=Object.keys(rs).filter(k=>k.startsWith(prefix)),sum=days.reduce((a,k)=>a+rs[k].sec,0),diff=sum-days.length*goal
  html+='<section>'+row('Días trabajados',days.length)+row('Horas trabajadas',dur(sum))+row('DDT',days.filter(k=>rs[k].off).length)+row('Nocturnas',days.filter(k=>rs[k].night).length)+row('Balance orientativo',(diff<0?'−':'+')+dur(Math.abs(diff)))+'<small>Referencia de 7 h 30 por fecha trabajada, incluidos DDT. No calcula horas extra de convenio.</small></section>'+btn('csv','Exportar CSV')+' '+btn('pdf','Imprimir / PDF')+'<div id="report">'+days.map(k=>row(nice(k),dur(rs[k].sec)+(rs[k].off?' DDT':'')+(rs[k].night?' N':''))).join('')+'</div>'
@@ -81,7 +100,7 @@ function calendar(){
  view.innerHTML=html
 }
 function settings(){
- view.innerHTML='<h1>Ajustes</h1><section><h2>Datos de este dispositivo</h2><p>Guarda una copia en Archivos antes de borrar la app, cambiar de navegador o de teléfono. Los datos no se sincronizan con GitHub.</p>'+btn('backup','Guardar copia JSON','wide primary')+'<label class="file">Importar copia JSON<input type="file" id="import" accept=".json" hidden style="display:none"></label>'+btn('restore','Copias locales','wide')+'<small>Hasta 30 días con cambios. Si borras los datos de la app, se perderán también estas copias.</small></section><section><h2>Aviso de jornada</h2>El mensaje y el sonido se activan al superar 7 h 30 min con la aplicación visible. Con el teléfono bloqueado o la app cerrada el aviso puede esperar hasta que vuelvas.'+btn('alert','Permitir notificaciones','wide')+'</section><details><summary>Instalación y privacidad</summary><p>En Safari pulsa Compartir → Añadir a pantalla de inicio → Abrir como app web. Abre desde el icono antes de fichar. Espera a que aparezca «Disponible sin conexión».</p>Registro personal independiente. No comunica fichajes al empleador ni recoge la ubicación.</details>'
+ view.innerHTML='<h1>Ajustes</h1><section><h2>Datos de este dispositivo</h2><p>Guarda una copia en Archivos antes de borrar la app, cambiar de navegador o de teléfono. Los datos no se sincronizan con GitHub.</p>'+btn('backup','Guardar copia JSON','wide primary')+'<label class="file">Importar copia JSON<input type="file" id="import" accept=".json" hidden style="display:none"></label>'+btn('restore','Copias locales','wide')+'<small>Hasta 30 días con cambios. Si borras los datos de la app, se perderán también estas copias.</small></section><section><h2>Aviso de jornada</h2>El mensaje y el sonido se activan al superar 7 h 30 min con la aplicación visible. Con el teléfono bloqueado o la app cerrada el aviso puede esperar hasta que vuelvas.'+btn('alert','Permitir notificaciones','wide')+'</section><details><summary>Instalación y privacidad</summary><p>En Safari pulsa Compartir → Añadir a pantalla de inicio → Abrir como app web. Abre desde el icono antes de fichar. Deja que termine la primera carga con conexión.</p>Registro personal independiente. No comunica fichajes al empleador ni recoge la ubicación.</details>'
 }
 function download(body,ext){
  let a=document.createElement('a');a.download='FichajesTR-'+today()+'.'+ext
@@ -89,10 +108,10 @@ function download(body,ext){
 }
 function restore(y){try{validate(y);if(confirm('¿Sustituir el registro actual por esta copia de '+y.logs.length+' intervalos?')){mode=y.plans.at(-1)?.mode??0;save(y,()=>notice('Copia restaurada'))}}catch{alert('Copia no válida')}}
 function plan(y,m,a){
- y.plans=y.plans.filter(p=>p.from<today());y.plans.push({from:today(),mode:m,a});save(y)
+ y.plans=[{from:'2000-01-01',mode:m,a}];save(y)
 }
 document.onchange=async e=>{
- if(e.target.id==='mode'){mode=e.target.selectedIndex;if(mode)plan(structuredClone(x),mode);else render()}
+ if(e.target.id==='mode'){holidays=false;mode=e.target.selectedIndex;if(mode)plan(structuredClone(x),mode);else render()}
  if(e.target.id==='import'&&e.target.files.length)try{restore(JSON.parse(await e.target.files[0].text()))}catch{alert('No se pudo leer el archivo')}
 }
 function edit(i){
@@ -100,10 +119,27 @@ function edit(i){
  modal.innerHTML='<h2>'+(a?'Editar':'Añadir')+' intervalo</h2><p>Hora de Madrid</p>Entrada<input id="start" type="datetime-local" step="1" value="'+(a?stamp(a[0]):d+'08:00:00')+'">Salida<input id="end" type="datetime-local" step="1" value="'+(a?a[1]===null?'':stamp(a[1]):d+'15:30:00')+'"><small>Deja la salida vacía para mantenerlo activo.</small>'+btn('save:'+i,'Guardar','wide primary')+btn('cancel','Cancelar','wide')+(a?btn('delete:'+i,'Eliminar','wide red'):'')
  modal.showModal()
 }
+modal.oncancel=e=>{if(modal.querySelector('[data-op="welcome"]'))e.preventDefault()}
+let finger=null,ignoreUntil=0
+view.addEventListener('touchstart',e=>{
+ finger=page==='turn'&&e.touches.length===1&&e.target.closest('.grid')?e.touches[0]:null
+},{passive:true})
+view.addEventListener('touchcancel',()=>finger=null)
+view.addEventListener('touchend',e=>{
+ if(!finger||page!=='turn')return
+ const t=e.changedTouches[0],dx=t.clientX-finger.clientX,dy=t.clientY-finger.clientY
+ finger=null
+ if(Math.abs(dx)<45||Math.abs(dx)<1.5*Math.abs(dy))return
+ if(e.cancelable)e.preventDefault()
+ ignoreUntil=performance.now()+360
+ view.querySelector(dx<0?'[data-op="next"]':'[data-op="prev"]').click()
+},{passive:false})
 document.onclick=async e=>{
  let b=e.target.closest('[data-op]');if(!b||busy||!x)return
  let [op,arg]=b.dataset.op.split(':'),y=structuredClone(x),i=+arg
- if(['clock','history','turn','settings'].includes(op)){page=op;focusDay=today();level=0;mode=x.plans.at(-1)?.mode??0;scrollTo(0,0)}
+ if(op==='welcome'){page='turn';focusDay=today();return save(y)}
+ if(op==='holidays'){holidays=!holidays;return render()}
+ if(['clock','history','turn','settings'].includes(op)){holidays=false;page=op;focusDay=today();level=0;mode=x.plans.at(-1)?.mode??0;scrollTo(0,0)}
  if(op==='punch'){
  let entering=!active();tone(entering)
  if(entering)y.logs.push([now(),null]);else y.logs.at(-1)[1]=now()
@@ -119,7 +155,11 @@ document.onclick=async e=>{
  if(op==='month'){focusDay=arg+'-01';level=1;scrollTo(0,0)}
  if(op==='today'){focusDay=today();level=2}
  if(op==='day'){
+ if(performance.now()<ignoreUntil)return
  if(page==='turn'){
+ if(holidays){
+ const h=y.holidays??[];y.holidays=h.includes(arg)?h.filter(k=>k!==arg):[...h,arg];return save(y)
+ }
  if(mode===0)return plan(y,0,arg)
  y.free=y.free.includes(arg)?y.free.filter(k=>k!==arg):[...y.free,arg];return save(y)
  }
@@ -149,5 +189,5 @@ document.onclick=async e=>{
  }
  render()
 }
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{offline=true;tick()}).catch(()=>notice('Sin caché offline. Comprueba la red.'))
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{tick()}).catch(()=>notice('Sin caché offline. Comprueba la red.'))
 

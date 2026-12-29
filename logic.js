@@ -13,7 +13,8 @@ function local(s){
 }
 const midnight=d=>local(d+'T00:00')
 function rest(d,x){
- const p=x.plans.filter(p=>p.from<=d).at(-1)
+ if(x.holidays?.includes(d))return true
+ const p=x.plans.at(-1)
  if(!p)return false
  if(p.mode===1)return week(d)>=5
  if(p.mode===2)return x.free.includes(d)
@@ -40,7 +41,7 @@ function midnightCached(t){let d=date(t);if(cachedDay!==d){cachedDay=d;cut=midni
 function validate(x){
  const fail=()=>{throw Error('Datos inválidos, intervalos solapados o fechas futuras.')}
  const valid=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&shift(d,0)===d
- if(x?.v!==1||![x.logs,x.free,x.plans].every(Array.isArray)||!x.free.every(valid))fail()
+ if(x?.v!==1||!Array.isArray(x.holidays??[])||!(x.holidays??[]).every(valid)||![x.logs,x.free,x.plans].every(Array.isArray)||!x.free.every(valid))fail()
  for(let p of x.plans)if(!valid(p.from)||![0,1,2].includes(p.mode)||p.mode===0&&(!valid(p.a)||![2,5].includes(week(p.a))))fail()
  let end=0
  for(let row of x.logs){

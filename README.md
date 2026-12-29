@@ -1,11 +1,57 @@
 # Fichajes TR
 
-Registro personal independiente, sin integración con el sistema de la empresa. En GitHub Pages selecciona Settings → Pages → Deploy from a branch → master → / (root). Usa HTTPS.
+[**Abrir Fichajes TR**](https://fjhrpro.github.io/fichajes-tr/)
 
-En Safari usa Compartir → Añadir a pantalla de inicio → Abrir como app web. Abre desde ese icono, espera «Disponible sin conexión» y configura el turno. Usa siempre la misma instalación. La rotación arranca un miércoles o sábado y alterna 3 libres, 7 trabajados, 4 libres y 7 trabajados. Hora de Madrid. Cada fecha cuenta como máximo un DDT y una nocturna. Los intervalos se reparten a medianoche. En el cambio de octubre, la edición manual de una hora repetida interpreta la primera aparición.
+Registro personal de jornada. No envía fichajes al empleador ni sustituye al registro oficial. No necesita cuenta ni renovación semanal.
 
-Histórico → mes → día permite editar o añadir intervalos. CSV incluye el periodo seleccionado. Para PDF usa Imprimir y guarda el resultado. Balance orientativo sobre fechas trabajadas, no nómina.
+## Instalación en iPhone y iPad
 
-Ajustes permite exportar JSON a Archivos y restaurarlo. Las copias internas de 30 días con cambios se borran junto con los datos del sitio. No publiques tus copias. Los registros se guardan en IndexedDB, sin envío a servidores. Los proyectos de Pages del mismo dominio comparten origen, publica solo código de confianza bajo ese dominio. La instalación web no importa automáticamente SwiftData.
+1. Abre el enlace en Safari y pulsa Compartir. Según tu versión, encontrarás Compartir dentro de Menú de página.
+2. Elige **Añadir a pantalla de inicio**. Si falta, busca **Editar acciones** al final del menú.
+3. Activa **Abrir como app web** si aparece y toca **Añadir**.
+4. Abre el icono nuevo con conexión y configura tu turno desde ahí.
 
-El aviso de 7 h 30 funciona con la app visible. No incluye servidor push, sincronización entre dispositivos ni geolocalización. Para actualizar recursos cambia el nombre de versión en sw.js y vuelve a abrir después de cerrar las instancias anteriores.
+[Guía de Apple](https://support.apple.com/es-es/guide/iphone/iphea86e5236/ios)
+
+## Instalación en Android
+
+1. Abre el enlace en Chrome y pulsa el menú de tres puntos.
+2. Elige **Instalar y crear acceso directo → Instalar**. Según tu versión puede aparecer **Añadir a pantalla de inicio → Instalar** o **Instalar aplicación**.
+3. Confirma la instalación y abre Fichajes TR desde el icono con conexión.
+
+[Guía de Google Chrome](https://support.google.com/chrome/answer/9658361?hl=es)
+
+## Configura el turno
+
+Acepta la bienvenida para abrir **Turno de libranza**. Desliza el calendario a izquierda o derecha para cambiar de mes, o usa las flechas.
+
+- **Área técnica**. Marca el miércoles o sábado que inicia una libranza. Se repiten 3 días libres de miércoles a viernes, 7 trabajados, 4 libres de sábado a martes y 7 trabajados.
+- **Fines de semana**. Sábados y domingos libres.
+- **Personalizado**. Toca fechas para marcar o quitar días libres, también en meses anteriores.
+- **Marcar festivos**. Introduce los festivos de tu calendario laboral. Esta vista muestra solo los festivos. Pulsa **Volver a libranzas** para ver el conjunto. No se descargan calendarios oficiales.
+
+El turno seleccionado se aplica a todo el histórico. Cambiarlo o mover la referencia recalcula los DDT sin modificar las entradas ni las salidas. En Área técnica debes elegir una referencia para aplicar el cambio. Los festivos se mantienen al cambiar de turno.
+
+## Registrar una jornada
+
+Pulsa **Fichar** al entrar y de nuevo al salir. El botón verde iluminado indica un intervalo abierto. Puedes cerrar la aplicación y volver más tarde. El parcial mide el último intervalo y el acumulado suma los tramos de hoy. Al final verás primero los movimientos más recientes. La flecha verde hacia la derecha marca una entrada y la roja hacia la izquierda, una salida. La duración aparece en la entrada activa o en la salida al finalizar.
+
+Al superar 7 h 30 min el acumulado pasa a rojo. El aviso se comprueba con la app visible. Con el teléfono bloqueado o la app cerrada no se garantiza un aviso hasta volver a abrirla. Los sonidos dependen de los ajustes del dispositivo.
+
+- **DDT**. Fecha trabajada en libranza o festivo. Se cuenta una sola vez por día.
+- **Nocturna**. Fecha con actividad entre las 00:00 y las 07:00, aunque la entrada fuera el día anterior.
+- Se utiliza la hora de Madrid. Un intervalo de 23:30 a 01:00 suma 30 minutos al primer día y una hora al segundo. En el cambio de octubre, la edición de una hora repetida interpreta la primera aparición.
+
+## Consultar, corregir y exportar
+
+En **Histórico**, elige año, mes y día. Pulsa **Hoy** para ir directamente a la fecha actual. Puedes añadir, editar y eliminar intervalos. Deja la salida vacía para mantener un intervalo activo. El balance compara las horas con 7 h 30 min por fecha trabajada, incluidos DDT. Es orientativo y no calcula las horas extraordinarias de convenio.
+
+Usa **Exportar CSV** para abrir el periodo en Excel o **Imprimir / PDF** para guardarlo mediante el diálogo del sistema.
+
+## Privacidad, uso sin conexión y copias
+
+Los registros permanecen en IndexedDB en tu dispositivo. No se envían a GitHub ni se sincronizan entre instalaciones. Las páginas bajo el mismo dominio de GitHub Pages comparten origen. Usa solo código de confianza. No subas tus copias al repositorio.
+
+Después de la primera carga completa puedes usar la app sin conexión. Para recibir cambios cierra todas las ventanas de la app y vuelve a abrirla con conexión. No borres los datos del sitio para actualizar.
+
+En **Ajustes** puedes guardar una copia JSON en Archivos e importarla en otro dispositivo. Importar sustituye el registro actual. Se guardan también copias locales de hasta 30 días con cambios. Si borras los datos del sitio puedes perder tanto el histórico como las copias internas. Exporta una copia externa regularmente y antes de cambiar de teléfono.
