@@ -18,7 +18,7 @@ function save(y,done){
  y.welcomed=true
  if(y.plans.length&&!y.since)y.since=x.plans.length?shift(today(),-1):today()
 
- try{validate(y)}catch(e){alert(e.message);return}
+ try{validate(y);recalc(y);validate(y)}catch(e){alert(e.message);return}
  busy=true
  let tx=db.transaction('data','readwrite'),st=tx.objectStore('data'),q=st.get('current')
  q.onsuccess=()=>{if((q.result?.rev??0)!==x.rev){tx.abort();return}
@@ -43,7 +43,7 @@ function render(){
  document.body.classList.toggle('clock',page==='clock')
  document.body.classList.toggle('history',page==='history')
  if(page==='clock'){
- view.innerHTML='<div class="center"><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i><i id="extra"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section id="journal"><b>Movimientos de hoy</b><div id="moves" tabindex="0"></div></section>'
+ view.innerHTML='<div class="center"><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i><i id="extra"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section id="journal"><b>Entradas y Salidas</b><div id="moves" tabindex="0"></div></section>'
  }
  else calendar()
  tick()
@@ -127,7 +127,7 @@ function calendar(){
  view.innerHTML=html
  
  
- if($('#dayRows'))paginate($('#dayRows'),6,0)
+ 
  view.querySelectorAll('.period,.year,.grid,.intervals').forEach(el=>el.classList.add('calendarArea'))
 
 }
@@ -215,6 +215,14 @@ function plan(y,m,a){
  y.plans=[{from:'2000-01-01',mode:m,a}];save(y,()=>notice('Turno guardado'))
 }
 document.onchange=async e=>{
+ if(e.target.id==='category'){
+  const y=structuredClone(x),code=+e.target.value,d=focusDay
+  y.kinds??={};y.absences??={}
+  delete y.kinds[d];delete y.absences[d]
+  if(code>=7)y.kinds[d]=code
+  else if(code)y.absences[d]=code
+  return save(y)
+ }
  if(e.target.id==='mode'){mode=e.target.selectedIndex;if(mode)plan(structuredClone(x),mode);else render()}
  if(e.target.id==='import'&&e.target.files.length)try{restore(JSON.parse(await e.target.files[0].text()))}catch{alert('No se pudo leer el archivo')}
 }
@@ -252,25 +260,13 @@ document.onclick=async e=>{
  let b=e.target.closest('[data-op]');if(e.isTrusted&&performance.now()<ignoreUntil&&page==='history')return;if(!b||busy||!x)return
  let [op,arg]=b.dataset.op.split(':'),y=structuredClone(x),i=+arg
  if(op==='fold'){fold=fold===arg?'':arg;return render()}
- if(op==='startRow'||op==='endRow')return edit(i,op==='endRow'?1:0)
- if(op==='loose')return edit(-1,x.loose[i].side,i)
- if(op==='justified')return absenceEditor(i)
- if(op==='storeAbs'||op==='dropAbs')return changeAbsence(y,i,op==='dropAbs')
- if(op==='removeRow'||op==='delete'||op==='save')return changeInterval(y,op)
+ if(op==='timeRow'||op==='noteRow')return rowDialog(arg,op==='noteRow')
+ if(op==='applyRow'||op==='trash')return updateRow(y,arg,op==='trash')
  if(op==='welcome'){page='turn';focusDay=today();return save(y)}
  if(op==='review')return ask(arg,false)
- if(op==='classify')return classify(focusDay)
- if(op==='category'){
-  const code=Number($('#category').value)
-  y.kinds??={};y.absences??={}
-  delete y.kinds[pendingDay];delete y.absences[pendingDay]
-  if(code>=7)y.kinds[pendingDay]=code
-  else if(code)y.absences[pendingDay]=code
-  return save(y)
- }
  if(op==='reason'){
- if(i===3){modal.close();page='history';level=2;focusDay=pendingDay;render();return classify(pendingDay,3)}
- if(!i){modal.close();page='history';level=2;focusDay=pendingDay;render();scrollTo(0,0);return edit(-1)}
+
+ if(!i){modal.close();page='history';level=2;focusDay=pendingDay;render();scrollTo(0,0);return rowDialog('a-1')}
  y.absences??={};if(y.kinds)delete y.kinds[pendingDay];y.absences[pendingDay]=i
  return save(y,()=>notice('Motivo registrado · '+nice(pendingDay)))
  }
@@ -332,7 +328,7 @@ document.onclick=async e=>{
  }
  focusDay=arg;level=2
  }
- if(op==='edit'){modal.close();return edit(i)}
+
  if(op==='cancel')return modal.close()
  if(op==='backup')return download(JSON.stringify(x),'json')
  if(op==='restore'){
@@ -448,6 +444,11 @@ function layout(){
  if(view.querySelector('.slideStage')||!view.clientWidth)return
  view.style.zoom=1
  const available=$('nav').getBoundingClientRect().top-$('header').getBoundingClientRect().bottom-5
+ const rows=$('#dayRows')
+ if(rows){
+  rows.style.height='0px'
+  rows.style.height=Math.max(80,available-view.scrollHeight-4)+'px'
+ }
  if(available>0&&view.scrollHeight>available)view.style.zoom=available/view.scrollHeight
 }
 window.addEventListener('resize',layout)
@@ -463,6 +464,7 @@ document.querySelectorAll('dialog').forEach(el=>{
 })
 for(const type of ['gesturestart','gesturechange','gestureend','dblclick','wheel','touchmove']){
  document.addEventListener(type,e=>{
+  if(e.target.closest?.('#dayRows')&&(type==='touchmove'&&e.touches.length===1||type==='wheel'&&!e.ctrlKey))return
   if(type==='touchmove'&&e.touches.length>1)finger=null
   if(e.cancelable)e.preventDefault()
  },{passive:false,capture:true})
@@ -475,12 +477,6 @@ document.addEventListener('keydown',e=>{
 let fold=''
 const types=['Automático según turno y fichajes','Recuperación de Festivo','Baja Médica','Ausencia Justificada','Asuntos Propios','Vacaciones','Otros','Jornada Normal','Jornada Nocturna','DDT']
 function overtimeFor(r){return !r||r.off?0:Math.max(0,r.sec-goal)}
-function classify(d,initial){
- pendingDay=d
- const type=initial??x.absences?.[d]??x.kinds?.[d]??0
- modal.innerHTML='<h2>Tipo de día · '+nice(d)+'</h2><select aria-label="Tipo de día" id="category">'+[0,7,8,5,4,2,3,1,9,6].map(i=>'<option value="'+i+'" '+(type===i?'selected':'')+'>'+types[i]+'</option>').join('')+'</select><small>La clasificación manual se conserva al cambiar de turno. Para justificar solo unas horas, añade una fila de ausencia.</small>'+btn('category','Guardar','wide primary')+btn('cancel','Cancelar','wide')
- if(!modal.open)modal.showModal()
-}
 function dayColor(d,r){
  const ab=x.absences?.[d],extra=r&&(r.off||r.night||overtimeFor(r))
  if(ab===5)return 'vacation'
@@ -500,7 +496,7 @@ function totals(rs,prefix){
  const past=k=>match(k)&&k<=today()
  const abs=Object.keys(x.absences??{}).filter(past)
  const count=i=>abs.filter(k=>x.absences[k]===i).length
- const partial=Object.keys(x.partial??{}).filter(past).reduce((a,d)=>a+x.partial[d]*60,0)
+ const partial=Object.keys(x.partial??{}).filter(past).reduce((a,d)=>a+Math.round(x.partial[d]*60),0)
  const sum=days.reduce((a,d)=>a+rs[d].sec,0)
  const extra=days.reduce((a,d)=>a+overtimeFor(rs[d]),0)
  const current=match(today())?rs[today()]:null
@@ -533,7 +529,7 @@ function report(op){
   const csv=['Fecha;Entrada Madrid;Salida Madrid;Duración diaria del tramo;DDT;Nocturna;Tipo de día;Ausencia parcial diaria']
   for(const d of keys){
    const r=rs[d]
-   for(const [i,p] of (r?.parts??[null]).entries())csv.push([nice(d),p?stamp(p.a):'',p?p.b===null?'Activo':stamp(p.b):'',dur(p?.seconds??0),+(!!r?.off),+(!!r?.night),dayType(d,r),!i&&x.partial?.[d]?dur(x.partial[d]*60):''].join(';'))
+   for(const [i,p] of (r?.parts??[null]).entries())csv.push([nice(d),p?stamp(p.a):'',p?p.b===null?'Activo':stamp(p.b):'',dur(p?.seconds??0),+(!!r?.off),+(!!r?.night),dayType(d,r),!i&&x.partial?.[d]?dur(Math.round(x.partial[d]*60)):''].join(';'))
   }
   return download('\ufeff'+csv.join('\r\n'),'csv')
  }
@@ -552,102 +548,163 @@ function safe(value){
 function absenceRows(data,d){
  return data.reasonsByDay?.[d]??(data.partial?.[d]?[{minutes:data.partial[d],note:''}]:[])
 }
-function daily(d,r){
- const parts=r?.parts??[],entries=[]
- let outside=0
- function line(t,side,op,amount,note){
-  const icon=['→','←','◷'][side],label=['Entrada','Salida','Justificada'][side]
-  const at=t===null?'':stamp(t).slice(11)
-  const suffix=t!==null&&date(t)!==d?' · '+nice(date(t)).slice(0,5):''
-  return btn(op,'<span class="eventLine"><b class="'+['good','red','blue'][side]+'">'+icon+'</b><span>'+label+suffix+'</span><time>'+at+'</time><strong>'+amount+'</strong><span>›</span></span>'+(note?'<small>'+safe(note)+'</small>':''),'eventButton')
- }
- for(const [j,p] of parts.entries()){
-  if(j>0)outside+=Math.max(0,p.a-parts[j-1].b)
-  const notes=x.notes?.[p.a]??[]
-  entries.push([p.a,line(p.a,0,'startRow:'+p.i,p.b===null?'<span id="dayRunning">'+dur(now()-p.a)+'</span>':dur(p.b-p.a),notes[0])])
-  if(p.b!==null)entries.push([p.b,line(p.b,1,'endRow:'+p.i,dur(p.b-p.a),notes[1])])
- }
- x.loose?.forEach((a,i)=>{if(date(a.at)===d)entries.push([a.at,line(a.at,a.side,'loose:'+i,'Pendiente',a.note)])})
- const rows=entries.sort((a,b)=>a[0]-b[0]).map(e=>e[1])
- absenceRows(x,d).forEach((a,i)=>rows.push(line(null,2,'justified:'+i,dur(a.minutes*60),a.note)))
- return '<div class="daily"><section class="dayTotals calendarArea"><div>Trabajado<strong id="dayTime">'+dur(r?.sec??0)+'</strong></div><div>Tiempo de salida<strong id="outside">'+dur(outside)+'</strong></div></section>'+
- btn('classify','<span>'+dayType(d,r)+'</span><span>Editar ›</span>','typeButton '+dayColor(d,r))+
- '<section class="entries"><h2>Movimientos</h2><div id="dayRows">'+(rows.join('')||'<p>Sin movimientos</p>')+'</div></section><div class="dailyActions">'+(d<=today()?btn('edit:-1','+ Fichaje','primary'):'')+btn('justified:-1','+ Ausencia justificada')+'</div></div>'
-}
-let editing=null
 function field(id,label,value){
  return '<label>'+label+'<input id="'+id+'" maxlength="500" placeholder="Nota opcional" value="'+safe(value)+'"></label>'
 }
-function edit(i,side=0,loose=-1){
- const orphan=x.loose?.[loose],log=x.logs[i],d=focusDay+'T'
- const times=log?[...log]:['','']
- const notes=log?[...(x.notes?.[log[0]]??['',''])]:['','']
- if(orphan){times[orphan.side]=orphan.at;notes[orphan.side]=orphan.note}
- const values=times.map((t,k)=>t?stamp(t):log||orphan?'':d+(k?'15:30:00':'08:00:00'))
- editing={i,side,loose,rev:x.rev,values,times}
- modal.innerHTML='<h2>'+(log||orphan?'Editar '+(side?'salida':'entrada'):'Nuevo fichaje')+'</h2>'+
- '<label class="good">→ Entrada<input id="start" type="datetime-local" step="1" value="'+values[0]+'"></label>'+field('inNote','Nota de entrada',notes[0])+
- '<label class="red">← Salida<input id="end" type="datetime-local" step="1" value="'+values[1]+'"></label>'+field('outNote','Nota de salida',notes[1])+
- '<small>Hora de Madrid. Deja la salida vacía para mantener un fichaje activo.</small>'+btn('save','Guardar','wide primary')+
- (log&&log[1]!==null?btn('removeRow','Borrar solo la '+(side?'salida':'entrada'),'wide red'):'')+
- (log||orphan?btn('delete',orphan||log?.[1]===null?'Borrar fila':'Borrar intervalo completo','wide red'):'')+btn('cancel','Cancelar','wide')
+function daily(d,r){
+ const parts=r?.parts??[],entries=[]
+ let outside=0
+ function line(t,side,key,amount,note){
+  const label=['Entrada','Salida','Ausencia'][side],icon=['→','←','◷'][side]
+  const at=t==null?'Inicio':stamp(t).slice(11)
+  const suffix=t!=null&&date(t)!==d?' '+nice(date(t)).slice(0,5):''
+  const trash='<svg width="18" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>'
+  entries.push([t??Infinity,'<div class="eventLine"><b class="'+['good','red','blue'][side]+'">'+icon+'</b>'+
+   btn((side===2?'timeRow:':'noteRow:')+key,label+suffix+' ✎','eventLabel')+btn('timeRow:'+key,at,'eventHour')+
+   '<strong>'+amount+'</strong><button class="red" aria-label="Borrar '+label+' '+at+'" data-op="trash:'+key+'">'+trash+'</button>'+
+   (note?btn((side===2?'timeRow:':'noteRow:')+key,safe(note),'rowNote'):'')+'</div>'])
+ }
+ for(const [j,p] of parts.entries()){
+  const notes=x.notes?.[p.a]??[],next=parts[j+1]
+  line(p.a,0,'a'+p.i,p.b===null?'<span id="dayRunning">'+dur(now()-p.a)+'</span>':dur(p.b-p.a),notes[0])
+  if(p.b!==null){
+   const gap=next?next.a-p.b:0
+   outside+=gap
+   line(p.b,1,'b'+p.i,next?dur(gap):'—',notes[1])
+  }
+ }
+ x.loose?.forEach((a,i)=>{if(date(a.at)===d)line(a.at,a.side,'l'+i,'Pendiente',a.note)})
+ absenceRows(x,d).forEach((a,i)=>line(a.at,2,'j'+i,a.minutes?dur(Math.round(a.minutes*60)):parts.length?'00:00:00':'Pendiente',a.note))
+ const rows=entries.sort((a,b)=>a[0]-b[0]).map(e=>e[1])
+ return '<div class="daily"><section class="dayTotals calendarArea"><div>Trabajado<strong id="dayTime">'+dur(r?.sec??0)+'</strong></div><div>Tiempo de salida<strong id="outside">'+dur(outside)+'</strong></div></section>'+
+ typeMenu(d,r)+
+ '<section class="entries"><h2>Entradas y Salidas</h2><div id="dayRows" tabindex="0">'+(rows.join('')||'<p>Sin fichajes</p>')+'</div></section><div class="dailyActions">'+(d<=today()?btn('timeRow:a-1','<b class="good">→</b> Fichaje entrada')+btn('timeRow:b-1','<b class="red">←</b> Fichaje salida')+btn('timeRow:j-1','Ausencia Justificada'):'')+'</div></div>'
+}
+function recalc(y){
+ if(!y.reasonsByDay)return
+ const rs=records(y)
+ for(const [d,list] of Object.entries(y.reasonsByDay)){
+  const r=rs[d],parts=r?.parts??[]
+  let used=list.filter(a=>a.at==null).reduce((n,a)=>n+Math.round(a.minutes*60),0)
+  const timed=list.filter(a=>a.at!=null).sort((a,b)=>a.at-b.at)
+  for(const [i,a] of timed.entries()){
+   const next=parts.find(p=>p.a>a.at)
+   const inside=parts.some(p=>p.a<=a.at&&(p.b==null||p.b>a.at))
+   const remaining=Math.max(0,goal-(r?.sec??0)-used)
+   const end=Math.min(next?.a??(a.at+remaining),timed[i+1]?.at??Infinity,midnight(shift(d,1)))
+   const seconds=inside||!parts.length?0:Math.max(0,end-a.at)
+   a.minutes=seconds/60
+   used+=seconds
+  }
+  y.partial??={}
+  if(used)y.partial[d]=used/60
+  else delete y.partial[d]
+ }
+}
+function item(y,key){
+ const k=key[0],i=+key.slice(1),log=y.logs[i]
+ if(k==='j')return absenceRows(y,focusDay)[i]??{}
+ if(k==='l')return y.loose[i]
+ const side=+(k==='b')
+ return {side,at:log?.[side],note:y.notes?.[log?.[0]]?.[side]??''}
+}
+function rowDialog(key,onlyNote=false){
+ const a=item(x,key),just=key[0]==='j'
+ const title=just?'Ausencia justificada':a.side?'Fichaje salida':'Fichaje entrada'
+ modal.innerHTML='<h2>'+title+'</h2>'+(onlyNote?'':'<label>Hora de inicio<input type="time" step="1" id="rowHour" value="'+(a.at!=null?stamp(a.at).slice(11):'')+'"></label>')+
+ (onlyNote||just?field('rowNote','Nota opcional',a.note):'')+
+ '<div class="rowActions">'+btn('cancel','Cancelar')+btn('applyRow:'+key,'OK','primary')+'</div>'
+ modal.dataset.revision=x.rev
  modal.showModal()
 }
-function changeInterval(y,op){
- const {i,side,loose,rev,values,times}=editing
- if(rev!==x.rev)return modal.close()
- const log=y.logs[i]
+function removeEvent(y,key){
+ const i=+key.slice(1),k=key[0]
+ if(k==='l')return y.loose.splice(i,1)
+ const [a,b]=y.logs[i],notes=y.notes[a]??['','']
+ if(k==='b'&&y.logs[i+1]&&date(y.logs[i+1][0])===date(b)){
+  const [c,end]=y.logs.splice(i+1,1)[0],other=y.notes[c]??['','']
+  y.logs[i][1]=end
+  delete y.notes[c]
+  y.notes[a]=[notes[0],other[1]]
+  return
+ }
+ delete y.notes[a]
+ y.logs.splice(i,1)
+ if(k==='a'&&i&&date(y.logs[i-1][1])===date(a)&&b!==null){
+  // The preceding exit now runs through to the next surviving entry.
+  return
+ }
+ if(k==='b'||b!==null)y.loose.push({at:k==='b'?a:b,side:k==='b'?0:1,note:notes[k==='b'?0:1]})
+}
+function insertEvent(y,event){
+ const {at,side,note}=event,d=date(at)
+ const inside=y.logs.findIndex(([a,b])=>a<at&&(b==null||at<b))
+ const mate=y.loose.filter(l=>l.side!==side&&date(l.at)===d&&((inside>=0?!side:side)?l.at<at:l.at>at))
+  .sort((a,b)=>Math.abs(a.at-at)-Math.abs(b.at-at)).find(l=>!y.logs.some(log=>log.some(t=>t>Math.min(l.at,at)&&t<Math.max(l.at,at))))
+ if(mate){
+  const [first,last]=mate.at<at?[mate,event]:[event,mate]
+  if(inside>=0&&first.side===1){
+   const [start,end]=y.logs[inside],old=y.notes[start]??['','']
+   y.logs[inside][1]=first.at
+   y.logs.splice(inside+1,0,[last.at,end])
+   y.notes[start]=[old[0],first.note]
+   y.notes[last.at]=[last.note,old[1]]
+  }else if(inside<0&&first.side===0){
+   y.logs.push([first.at,last.at])
+   y.notes[first.at]=[first.note,last.note]
+   y.logs.sort((a,b)=>a[0]-b[0])
+  }else throw Error('Las horas se solapan con otro intervalo.')
+  y.loose.splice(y.loose.indexOf(mate),1)
+ }else if(inside>=0&&side&&y.logs[inside][1]===null){
+  const row=y.logs[inside]
+  row[1]=at
+  y.notes[row[0]]=[y.notes[row[0]]?.[0]??'',note]
+ }else if(!side&&d===today()&&at>(y.logs.at(-1)?.[1]??0)&&!active()){
+  y.logs.push([at,null]);y.notes[at]=[note,'']
+ }else y.loose.push(event)
+}
+function updateRow(y,key,remove){
+ const d=focusDay,k=key[0],i=+key.slice(1),a=item(y,key)
+ if(!remove&&+modal.dataset.revision!==x.rev)return modal.close()
  y.notes??={};y.loose??=[]
- if(op==='removeRow'){
-  if(!confirm('¿Borrar solo esta fila? La otra quedará pendiente y no sumará horas hasta completarla.'))return
-  const k=1-side
-  y.loose.push({side:k,at:log[k],note:y.notes[log[0]]?.[k]??''})
- }
- if(op==='delete'&&!confirm(log&&log[1]!==null?'¿Borrar la entrada y la salida con sus notas?':'¿Borrar esta fila y su nota?'))return
- if(log){y.logs.splice(i,1);delete y.notes[log[0]]}
- if(loose>=0)y.loose.splice(loose,1)
- if(op==='save'){
-  try{
-   const read=(id,k)=>{
-    const val=$(id).value
-    if(!val)return null
-    if(times[k]&&(val===values[k]||val+':00'===values[k]))return times[k]
-    return local(val)
+ const joins=i>=0&&k==='b'&&y.logs[i+1]&&date(y.logs[i+1][0])===date(a.at)||k==='a'&&i>0&&y.logs[i][1]!=null&&date(y.logs[i-1][1])===date(a.at)
+ if(remove&&!confirm(joins?'¿Unir los tramos? Se eliminarán las dos marcas intermedias y sus notas.':'¿Borrar esta fila y su nota?'))return
+ try{
+  let at=a.at,note=$('#rowNote')?.value.trim()??a.note??''
+  if(!remove&&$('#rowHour')){
+   let v=$('#rowHour').value
+   if(!v)throw Error('Selecciona una hora.')
+   if(v.length===5)v+=':00'
+   if(at==null||stamp(at).slice(11)!==v)at=local((at==null?d:date(at))+'T'+v)
+   if(at>now())throw Error('La hora no puede ser futura.')
+  }
+  if(k==='j'){
+   const list=absenceRows(y,d)
+   if(remove)list.splice(i,1)
+   else{
+    if(y.logs.some(([s,e])=>s<=at&&(e==null||at<e)))throw Error('El inicio debe estar fuera de un tramo trabajado.')
+    if(list.some((v,j)=>j!==i&&v.at===at))throw Error('Ya hay una ausencia a esa hora.')
+    list.splice(i<0?list.length:i,i<0?0:1,{at,note,minutes:0})
    }
-   const a=read('#start',0),b=read('#end',1),notes=[$('#inNote').value.trim(),$('#outNote').value.trim()]
-   if(a===null&&b===null)throw Error('Indica una entrada o una salida.')
-   if(a===null||loose>=0&&b===null){
-    const k=a===null?1:0
-    if(notes[1-k])throw Error('Completa ambas horas para guardar las dos notas.')
-    y.loose.push({side:k,at:a??b,note:notes[k]})
+   y.reasonsByDay??={};y.reasonsByDay[d]=list;recalc(y)
+  }else if(remove)removeEvent(y,key)
+  else{
+   if(at!==a.at&&(y.logs.some(l=>l.includes(at))||y.loose.some(l=>l.at===at)))throw Error('Ya existe una marca a esa hora.')
+   if(i<0||k==='l'){
+    if(k==='l')y.loose.splice(i,1)
+    insertEvent(y,{at,note,side:a.side})
    }else{
-    if(y.logs.some(l=>l[0]===a))throw Error('Ya hay una entrada a esa hora.')
-    y.logs.push([a,b]);y.logs.sort((u,v)=>u[0]-v[0])
-    if(notes.some(Boolean))y.notes[a]=notes
+    const log=y.logs[i],notes=y.notes[log[0]]??['','']
+    delete y.notes[log[0]]
+    log[a.side]=at;notes[a.side]=note;y.notes[log[0]]=notes
+    if(log[1]!=null&&log[1]<=log[0]&&at!==a.at)throw Error('La salida debe ser posterior a la entrada.')
    }
-  }catch(err){alert(err.message);return}
- }
- save(y)
+  }
+  const pos=$('#dayRows').scrollTop
+  save(y,()=>{const el=$('#dayRows');if(el)el.scrollTop=i<0?el.scrollHeight:pos})
+ }catch(err){alert(err.message)}
 }
-function absenceEditor(i){
- const a=absenceRows(x,focusDay)[i]
- modal.innerHTML='<h2>Ausencia justificada</h2><p>'+nice(focusDay)+'</p><label>Duración (horas y minutos)<input type="time" id="absenceTime" value="'+dur((a?.minutes??60)*60).slice(0,5)+'"></label>'+field('absenceNote','Nota',a?.note)+'<small>Se suma a las horas justificadas por separado del tiempo trabajado y las pausas.</small>'+btn('storeAbs:'+i,'Guardar','wide primary')+(a?btn('dropAbs:'+i,'Borrar fila','wide red'):'')+btn('cancel','Cancelar','wide')
- modal.showModal()
-}
-function changeAbsence(y,i,remove){
- const d=focusDay,list=absenceRows(y,d)
- if(remove){
-  if(!confirm('¿Borrar esta ausencia y su nota?'))return
-  list.splice(i,1)
- }else{
-  const [h,m]=$('#absenceTime').value.split(':').map(Number),minutes=h*60+m
-  if(!Number.isInteger(minutes)||minutes<=0)return alert('Introduce una duración válida.')
-  list.splice(i<0?list.length:i,i<0?0:1,{minutes,note:$('#absenceNote').value.trim()})
- }
- const total=list.reduce((n,a)=>n+a.minutes,0)
- if(total>=1440)return alert('Las horas parciales deben sumar menos de 24 horas.')
- y.partial??={};y.reasonsByDay??={}
- if(total){y.partial[d]=total;y.reasonsByDay[d]=list}
- else{delete y.partial[d];delete y.reasonsByDay[d]}
- save(y)
+function typeMenu(d,r){
+ const code=x.absences?.[d]??x.kinds?.[d]??0
+ return '<select id="category" aria-label="Tipo de jornada" class="typeButton '+dayColor(d,r)+'">'+[0,7,8,5,4,2,3,1,9,6].map(i=>'<option value="'+i+'" '+(code===i?'selected':'')+'>'+safe(i?types[i]:code?'Automático':dayType(d,r)+' · Automático')+'</option>').join('')+'</select>'
 }
