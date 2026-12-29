@@ -48,9 +48,19 @@ En Ajustes puedes permitir notificaciones del sistema. Con la app cerrada no hay
 
 ## Consultar, corregir y exportar
 
-En **Histórico**, elige año, mes y día. Desliza a izquierda o derecha para avanzar o retroceder un año, mes o día según la vista. Pulsa **Hoy** para ir directamente a la fecha actual. Puedes añadir, editar y eliminar intervalos. Deja la salida vacía para mantener un intervalo activo. El balance compara las horas con 7 h 30 min por fecha trabajada, incluidos DDT. Es orientativo y no calcula las horas extraordinarias de convenio.
+En **Histórico** se muestran los doce meses. Pulsa en un mes para ver sus días y en una fecha para consultar las horas y el tipo de jornada. Desliza sobre el calendario para avanzar o retroceder. Usa **Consultar o editar fichajes** para corregir entradas y salidas.
 
-Usa **Exportar CSV** para abrir el periodo en Excel o **Imprimir / PDF** para guardarlo mediante el diálogo del sistema.
+El resumen anual o mensual muestra días y horas trabajados en verde. Toca una sección para abrirla y cerrar las demás.
+
+- Azul · Extras. Nocturnas, DDT y exceso diario sobre 7 h 30 min únicamente en días ordinarios. Los DDT no suman horas extra.
+- Violeta · Ausencias justificadas. Asuntos propios (4 al año), bajas médicas, horas parciales, días completos, recuperaciones de festivos (14 al año) y otros.
+- Coral · Vacaciones disfrutadas (30 días al año).
+
+Los fondos de las fechas usan estos mismos colores. El naranja indica libranza. Las fechas con trabajo y ausencia parcial combinan dos colores. Las ausencias futuras se ven en el calendario y se cuentan al llegar su fecha.
+
+En **Tipo de día** selecciona el motivo o vuelve a **Según turno** para eliminarlo. Las ausencias parciales se indican en horas y minutos y pueden coexistir con fichajes. Los días completos no suman horas de ausencia. Una jornada trabajada admite solo ausencia parcial.
+
+En **Ajustes → Exportar**, elige año, mes o día y una fecha de referencia. Usa **Exportar CSV** para Excel o **Imprimir / PDF** para guardar el informe mediante el diálogo del sistema.
 
 ## Privacidad, uso sin conexión y copias
 

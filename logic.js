@@ -43,8 +43,9 @@ function validate(x){
  const valid=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&shift(d,0)===d
  if(x?.v!==1||!Array.isArray(x.holidays??[])||!(x.holidays??[]).every(valid)||![x.logs,x.free,x.plans].every(Array.isArray)||!x.free.every(valid))fail()
  if(x.since!==undefined&&!valid(x.since))fail()
- if(x.absences!==undefined&&(!x.absences||typeof x.absences!=='object'||Array.isArray(x.absences)||Object.entries(x.absences).some(([d,v])=>!valid(d)||![1,2,3].includes(v))))fail()
+ if(x.absences!==undefined&&(!x.absences||typeof x.absences!=='object'||Array.isArray(x.absences)||Object.entries(x.absences).some(([d,v])=>!valid(d)||![1,2,3,4,5,6].includes(v))))fail()
  for(let p of x.plans)if(!valid(p.from)||![0,1,2].includes(p.mode)||p.mode===0&&(!valid(p.a)||![2,5].includes(week(p.a))))fail()
+ if(x.partial!==undefined&&(!x.partial||typeof x.partial!=='object'||Array.isArray(x.partial)||Object.entries(x.partial).some(([d,v])=>!valid(d)||!Number.isInteger(v)||v<1||v>=1440||x.absences?.[d])))fail()
  let end=0
  for(let row of x.logs){
  if(!Array.isArray(row)||row.length!==2)fail()

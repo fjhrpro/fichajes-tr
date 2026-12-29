@@ -41,6 +41,7 @@ function render(){
  updateHeading()
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.op===page))
  document.body.classList.toggle('clock',page==='clock')
+ document.body.classList.toggle('history',page==='history')
  if(page==='clock'){
  view.innerHTML='<div class="center"><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i><i id="extra"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section id="journal"><b>Movimientos de hoy</b><div id="moves" tabindex="0"></div></section>'
  }
@@ -61,6 +62,20 @@ function tick(){
   reviewed=d
   const prev=shift(d,-1)
   if(missing(prev)&&(!x.since||prev>=x.since))ask(prev,true)
+ }
+ if(page==='history'&&view.dataset.asOf!==d){render();return}
+ if(page==='history'&&active()&&!view.querySelector('.slideStage')){
+  if(level===2&&focusDay===d){
+   $('#dayTime').textContent=dur(s)
+   const badge=$('.dayCard b');badge.textContent=dayType(d,r);badge.className=dayColor(d,r)
+  }else if(level<2&&d.startsWith(focusDay.slice(0,level?7:4))){
+   const sum=$('#workedTime')
+   if(sum)sum.textContent=dur(+sum.dataset.base+s)
+   const extra=$('#sumExtra')
+   if(extra)extra.textContent=dur(+extra.dataset.base+overtimeFor(r))
+   const cell=view.querySelector('[data-date="'+d+'"]')
+   if(cell)cell.className=dayColor(d,r)+' today'
+  }
  }
  if(page!=='clock')return
  updateHeading()
@@ -91,9 +106,9 @@ setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!doc
 function grid(m,rows,mini=false){
  let d=m+'-01',html='<div class="grid">'+[...'LMXJVSD'].map(v=>'<span>'+v+'</span>').join('')+'<i></i>'.repeat(week(d))
  for(;d.startsWith(m);d=shift(d,1)){
- let r=rows[d],c=(rest(d,x)?'free ':'')+(d===today()?'today ':'')+(r?'worked '+(r.off?'ddt ':'')+(r.night?'night ':''):'')
+ let r=rows[d],c=page==='history'?dayColor(d,r)+(d===today()?' today':''):(rest(d,x)?'free ':'')+(d===today()?'today ':'')+(r?'worked '+(r.off?'ddt ':'')+(r.night?'night ':''):'')
  let n=+d.slice(-2)
- html+=mini?'<div class="'+c+'">'+n+'</div>':'<button aria-label="'+nice(d)+'" class="'+c+'" data-op="day:'+d+'" '+(page==='turn'&&(mode===1||mode===0&&![2,5].includes(week(d)))?'disabled':'')+'>'+n+'</button>'
+ html+=mini?'<div data-date="'+d+'" class="'+c+'">'+n+'</div>':'<button data-date="'+d+'" aria-label="'+nice(d)+'" class="'+c+'" data-op="day:'+d+'" '+(page==='turn'&&(mode===1||mode===0&&![2,5].includes(week(d)))?'disabled':'')+'>'+n+'</button>'
  }
  return html+'</div>'
 }
@@ -101,26 +116,19 @@ function calendar(){
  let turn=page==='turn',d=focusDay,m=d.slice(0,7),y=m.slice(0,4),rs=turn?{}:records(x),p=x.plans.at(-1)
  let html=''
  if(turn)html+='<section><select aria-label="Tipo de turno" id="mode">'+modes.map((v,i)=>'<option '+(i===mode?'selected':'')+'>'+v+'</option>').join('')+'</select>'+['Marca el primer miércoles o sábado de tu próxima libranza.','Libras sábados y domingos.','Toca cada fecha para marcar o quitar la libranza.'][mode]+'</section>'
- else html+='<div class="row">'+(level?btn('back',level===1?'‹ Año':'‹ Mes'):'')+btn('today','Hoy')+'</div>'
- html+='<div class="period row">'+btn('prev','‹')+'<h2>'+(turn||level===1?heading(d):level===0?y:nice(d))+'</h2>'+btn('next','›')+'</div>'
+ html+='<div class="period row">'+(!turn&&level?btn('back',level===1?'‹ Año':'‹ Mes','back'):'')+btn('prev','‹')+'<h2>'+(turn||level===1?heading(d):level===0?y:nice(d))+'</h2>'+btn('next','›')+'</div>'
  if(!turn&&!level)html+='<div class="year">'+months.map((v,i)=>{let a=y+'-'+pad(i+1);return btn('month:'+a,v+grid(a,rs,true),today().startsWith(a)?'today':'')}).join('')+'</div>'
  else if(turn||level===1)html+=(turn?'<section class="turnMonth">':'<section>')+grid(m,rs)+'</section>'
  else {
- html+='<div class="intervals">';for(let a of rs[d]?.parts??[])html+='<section>'+row('Entrada',stamp(a.a).replace('T',' '))+row('Salida',a.b===null?'En curso':stamp(a.b).replace('T',' '))+row('En esta fecha',dur(a.seconds))+btn('edit:'+a.i,'Editar intervalo')+'</section>'
- html+='</div>';if(!rs[d]&&d<today()&&x.plans.length){
- if(x.absences?.[d])html+='<section>'+reasons[x.absences[d]].replace('Ayer fue un día de recuperación de festivos.','Recuperación de festivos.')+'</section>'
- if(missing(d)||x.absences?.[d])html+=btn('review:'+d,x.absences?.[d]?'Cambiar motivo':'Indicar motivo de ausencia','wide')
+ html+='<section class="dayCard calendarArea"><small>HORAS TRABAJADAS</small><strong id="dayTime">'+dur(rs[d]?.sec??0)+'</strong><b class="'+dayColor(d,rs[d])+'">'+dayType(d,rs[d])+'</b></section>'
+ html+=btn('classify','Tipo de día','wide')
+ if(d<=today())html+=btn('intervals','Consultar o editar fichajes','wide')
  }
- html+=btn('edit:-1','+ Añadir intervalo','wide')
- }
- if(!turn&&level!==2)html+='<p>🟧 Libranza · 🟢 Trabajo · 🔴 DDT · 🔵 Nocturna</p>'
- if(!turn){
- let prefix=[y,m,d][level],days=Object.keys(rs).filter(k=>k.startsWith(prefix)),sum=days.reduce((a,k)=>a+rs[k].sec,0),diff=sum-days.length*goal
- html+='<section>'+row('Días trabajados',days.length)+row('Horas trabajadas',dur(sum))+row('DDT',days.filter(k=>rs[k].off).length)+row('Nocturnas',days.filter(k=>rs[k].night).length)+row('Balance orientativo',(diff<0?'−':'+')+dur(Math.abs(diff)))+'<small>Referencia de 7 h 30 por fecha trabajada, incluidos DDT. No calcula horas extra de convenio.</small></section>'+btn('csv','Exportar CSV')+' '+btn('pdf','Imprimir / PDF')+'<div id="report">'+days.map(k=>row(nice(k),dur(rs[k].sec)+(rs[k].off?' DDT':'')+(rs[k].night?' N':''))).join('')+'</div>'
- }
+ if(!turn&&level<2)html+=summary(rs,level?m:y)
+ view.dataset.asOf=today()
  view.innerHTML=html
- if(view.querySelector('.intervals'))paginate(view.querySelector('.intervals'),1,0)
- if(view.querySelector('.year'))paginate(view.querySelector('.year'),4,Math.floor((Number(d.slice(5,7))-1)/4))
+ 
+ 
  view.querySelectorAll('.period,.year,.grid,.intervals').forEach(el=>el.classList.add('calendarArea'))
 
 }
@@ -184,6 +192,8 @@ function togglePanel(show){
 }
 function settings(view){
  view.innerHTML='<section><h2>Datos de este dispositivo</h2><p>Guarda una copia en Archivos antes de borrar la app, cambiar de navegador o de teléfono. Los datos no se sincronizan con GitHub.</p>'+btn('backup','Guardar copia JSON','wide primary')+'<label class="file">Importar copia JSON<input type="file" id="import" accept=".json" hidden style="display:none"></label>'+btn('restore','Copias locales','wide')+'<small>Hasta 30 días con cambios. Si borras los datos de la app, se perderán también estas copias.</small></section><section><h2>Aviso de jornada</h2>La app revisa la ausencia de ayer al abrirla o volver a ella. Los motivos se guardan solo en este dispositivo. El mensaje de jornada y el sonido se activan al superar 7 h 30 min con la aplicación visible. Con el teléfono bloqueado o la app cerrada el aviso puede esperar hasta que vuelvas.'+btn('alert','Permitir notificaciones','wide')+'</section><details><summary>Instalación y privacidad</summary><p>En Safari pulsa Compartir → Añadir a pantalla de inicio → Abrir como app web. Abre desde el icono antes de fichar. Deja que termine la primera carga con conexión.</p>Registro personal independiente. No comunica fichajes al empleador ni recoge la ubicación.</details>'
+ view.insertAdjacentHTML('beforeend','<section><h2>Exportar informe</h2><label>Periodo<select id="scope"><option>Año</option><option>Mes</option><option>Día</option></select></label><label>Fecha de referencia<input id="refDay" type="date" min="2000-01-01" max="2099-12-31" value="'+(page==='history'?focusDay:today())+'"></label><p>Se incluirá el periodo al que pertenece esta fecha.</p>'+btn('csv','Exportar CSV','wide primary')+btn('pdf','Imprimir / PDF','wide')+'</section>')
+ view.querySelector('#scope').selectedIndex=page==='history'?level:0
  const sections=[...view.querySelectorAll('section,details')]
  const tabs=document.createElement('div')
  tabs.className='settingTabs'
@@ -192,7 +202,7 @@ function settings(view){
   sections.forEach((v,i)=>{v.hidden=i!==j;if(v.tagName==='DETAILS')v.open=true;tabs.children[i].classList.toggle('primary',i===j)})
   sizePanel()
  }
- ;['Datos','Avisos','Ayuda'].forEach((label,i)=>{
+ ;['Datos','Avisos','Ayuda','Exportar'].forEach((label,i)=>{
   const b=document.createElement('button');b.textContent=label;b.onclick=()=>select(i);tabs.append(b)
  })
  select(0)
@@ -209,8 +219,8 @@ document.onchange=async e=>{
  if(e.target.id==='mode'){mode=e.target.selectedIndex;if(mode)plan(structuredClone(x),mode);else render()}
  if(e.target.id==='import'&&e.target.files.length)try{restore(JSON.parse(await e.target.files[0].text()))}catch{alert('No se pudo leer el archivo')}
 }
-const reasons=['Me olvidé de fichar, voy a introducir los datos manualmente.','Ayer fue un día de recuperación de festivos.','Baja laboral.','Ausencia justificada.']
-function missing(d){return !rest(d,x)&&!x.absences?.[d]&&!records(x)[d]}
+const reasons=['Me olvidé de fichar, voy a introducir los datos manualmente.','Ayer fue un día de recuperación de festivos.','Baja médica.','Ausencia justificada.','Asunto propio.','Vacaciones.','Otros.']
+function missing(d){return !rest(d,x)&&!x.absences?.[d]&&!x.partial?.[d]&&!records(x)[d]}
 function ask(d,auto){
  pendingDay=d
  const question=auto?'Ayer no fuiste a trabajar, ¿a qué se debió?':'Motivo de ausencia'
@@ -247,15 +257,35 @@ view.addEventListener('touchend',e=>{
 document.onclick=async e=>{
  let b=e.target.closest('[data-op]');if(e.isTrusted&&performance.now()<ignoreUntil&&page==='history')return;if(!b||busy||!x)return
  let [op,arg]=b.dataset.op.split(':'),y=structuredClone(x),i=+arg
+ if(op==='fold'){fold=fold===arg?'':arg;return render()}
+ if(op==='intervals'){
+  const parts=records(x)[focusDay]?.parts??[]
+  modal.innerHTML='<h2>'+nice(focusDay)+'</h2><div id="parts">'+parts.map(a=>btn('edit:'+a.i,stamp(a.a).replace('T',' ')+' → '+(a.b===null?'En curso':stamp(a.b).replace('T',' '))+'<br>En esta fecha · '+dur(a.seconds),'wide')).join('')+'</div>'+btn('edit:-1','+ Añadir intervalo','wide primary')+btn('cancel','Cerrar','wide')
+  paginate($('#parts'),3,0);modal.showModal();return
+ }
  if(op==='welcome'){page='turn';focusDay=today();return save(y)}
  if(op==='review')return ask(arg,false)
+ if(op==='classify')return classify(focusDay)
+ if(op==='category'){
+  const code=Number($('#category').value)
+  if(code>0&&code<7&&records(x)[pendingDay])return alert('Ya hay fichajes. Puedes indicar una ausencia parcial o corregir los intervalos.')
+  y.absences??={};y.partial??={}
+  delete y.partial[pendingDay];delete y.absences[pendingDay]
+  if(code===7){
+   const parts=$('#absenceTime').value.split(':').map(Number),mins=parts[0]*60+parts[1]
+   if(!Number.isInteger(mins)||mins<=0)return alert('Introduce la duración de la ausencia en horas y minutos.')
+   y.partial[pendingDay]=mins
+  }else if(code)y.absences[pendingDay]=code
+  return save(y)
+ }
  if(op==='reason'){
+ if(i===3)return classify(pendingDay,3)
  if(!i){modal.close();page='history';level=2;focusDay=pendingDay;render();scrollTo(0,0);return edit(-1)}
- y.absences??={};y.absences[pendingDay]=i
+ y.absences??={};if(y.partial)delete y.partial[pendingDay];y.absences[pendingDay]=i
  return save(y,()=>notice('Motivo registrado · '+nice(pendingDay)))
  }
  if(op==='settings'){if(!credits.inert)info(false);return togglePanel(curtain.inert)}
- if(['clock','history','turn'].includes(op)){togglePanel(false);page=op;focusDay=today();level=0;mode=x.plans.at(-1)?.mode??0;scrollTo(0,0)}
+ if(['clock','history','turn'].includes(op)){fold='';togglePanel(false);page=op;focusDay=today();level=0;mode=x.plans.at(-1)?.mode??0;scrollTo(0,0)}
  if(op==='punch'){
  let entering=!active();tone(entering)
  if(entering)y.logs.push([now(),null]);else y.logs.at(-1)[1]=now()
@@ -303,7 +333,7 @@ document.onclick=async e=>{
  }
  if(op==='back')level--
  if(op==='month'){focusDay=arg+'-01';level=1;scrollTo(0,0)}
- if(op==='today'){focusDay=today();level=2}
+
  if(op==='day'){
  if(performance.now()<ignoreUntil)return
  if(page==='turn'){
@@ -312,7 +342,7 @@ document.onclick=async e=>{
  }
  focusDay=arg;level=2
  }
- if(op==='edit')return edit(i)
+ if(op==='edit'){modal.close();return edit(i)}
  if(op==='cancel')return modal.close()
  if(op==='save'){
  try{
@@ -328,12 +358,7 @@ document.onclick=async e=>{
  }
  if(op==='copy'){let q=db.transaction('data').objectStore('data').get(arg);q.onsuccess=()=>restore(q.result);return}
  if(op==='alert'){try{notice(await Notification.requestPermission()==='granted'?'Permiso concedido':'Permiso no concedido')}catch{notice('Prueba desde el icono instalado en la pantalla de inicio.')};return}
- if(op==='pdf'){window.print();return}
- if(op==='csv'){
- let csv=['Fecha;Entrada Madrid;Salida Madrid;Duración del tramo diario;DDT;Nocturna']
- for(let [d,r] of Object.entries(records(x)))if(d.startsWith(focusDay.slice(0,[4,7,10][level])))for(let p of r.parts)csv.push([nice(d),stamp(p.a),p.b===null?'Activo':stamp(p.b),dur(p.seconds),+r.off,+r.night].join(';'))
- return download('\ufeff'+csv.join('\r\n'),'csv')
- }
+ if(op==='pdf'||op==='csv')return report(op)
  render()
 }
 
@@ -463,3 +488,74 @@ document.addEventListener('keydown',e=>{
  if((e.metaKey||e.ctrlKey)&&['+','-','=','0'].includes(e.key))e.preventDefault()
 })
 
+
+let fold=''
+const types=['Según turno','Recuperación de festivo','Baja médica','Ausencia justificada · día completo','Asunto propio','Vacaciones','Otros','Ausencia justificada · horas']
+function overtimeFor(r){return !r||r.off?0:Math.max(0,r.sec-goal)}
+function classify(d,initial){
+ pendingDay=d
+ const type=initial??(x.partial?.[d]?7:x.absences?.[d]??0),worked=!!records(x)[d]
+ modal.innerHTML='<h2>Tipo de día · '+nice(d)+'</h2><select aria-label="Tipo de día" id="category">'+types.map((v,i)=>'<option value="'+i+'" '+(type===i?'selected ':'')+(worked&&i&&i!==7?'disabled':'')+'>'+v+'</option>').join('')+'</select><label id="timeLabel">Duración en horas y minutos<input id="absenceTime" type="time" value="'+dur((x.partial?.[d]??60)*60).slice(0,5)+'"></label><p>'+(worked?'Con fichajes solo puedes añadir una ausencia parcial. ':'')+'Elige «Según turno» para quitar el motivo manual.</p>'+btn('category','Guardar','wide primary')+btn('cancel','Cancelar','wide')
+ const select=$('#category')
+ select.onchange=()=>{$('#timeLabel').hidden=select.value!=='7';fitDialog(modal)}
+ select.onchange()
+ if(!modal.open)modal.showModal()
+}
+function dayColor(d,r){
+ const ab=x.absences?.[d],extra=r&&(r.off||r.night||overtimeFor(r))
+ if(ab===5)return 'vacation'
+ if(ab||x.partial?.[d])return x.partial?.[d]&&r?(extra?'mixedExtra':'mixedWork'):'absence'
+ if(extra)return 'extras'
+ return r?'ordinary':rest(d,x)?'free':''
+}
+function dayType(d,r){
+ const labels=[]
+ if(r){
+  labels.push(r.off?'DDT':'Jornada ordinaria')
+  if(r.night)labels.push('Nocturna')
+  if(overtimeFor(r))labels.push('Extra +'+dur(overtimeFor(r)))
+ }else if(x.absences?.[d])labels.push(types[x.absences[d]])
+ else labels.push(rest(d,x)?'Libranza':'Día laborable')
+ if(x.partial?.[d])labels.push('Ausencia justificada · '+dur(x.partial[d]*60).slice(0,5))
+ return labels.join(' · ')
+}
+function totals(rs,prefix){
+ const match=k=>k.startsWith(prefix),days=Object.keys(rs).filter(match)
+ const past=k=>match(k)&&k<=today()
+ const abs=Object.keys(x.absences??{}).filter(past)
+ const count=i=>abs.filter(k=>x.absences[k]===i).length
+ const partial=Object.keys(x.partial??{}).filter(past).reduce((a,d)=>a+x.partial[d]*60,0)
+ const sum=days.reduce((a,d)=>a+rs[d].sec,0)
+ const extra=days.reduce((a,d)=>a+overtimeFor(rs[d]),0)
+ const current=match(today())?rs[today()]:null
+ const quota=(i,n)=>count(i)+(prefix.length===4?' / '+n:'')
+ return {days:days.length,sum,extra,base:sum-(current?.sec??0),extraBase:extra-overtimeFor(current),groups:[
+  ['extras','Extras',[['Nocturnas',days.filter(k=>rs[k].night).length],['Horas extra',dur(extra)],['DDT',days.filter(k=>rs[k].off).length]]],
+  ['absence','Ausencias justificadas',[['Asuntos propios',quota(4,4)],['Baja médica · días',count(2)],['Horas justificadas',dur(partial)],['Días justificados',count(3)],['Recup. festivos',quota(1,14)],['Otros · días',count(6)]]],
+  ['vacation','Vacaciones',[['Días disfrutados',quota(5,30)]]]
+ ]}
+}
+function summary(rs,prefix){
+ const t=totals(rs,prefix)
+ return '<div class="summary"><div class="ordinary baseStats">'+row('Días trabajados',t.days)+row('Horas trabajadas','<span id="workedTime" data-base="'+t.base+'">'+dur(t.sum)+'</span>')+'</div>'+
+ t.groups.map(([k,label,values])=>'<button class="group '+k+'" data-op="fold:'+k+'" aria-expanded="'+(fold===k)+'">'+label+'<span>'+(fold===k?'−':'+')+'</span></button>'+(fold===k?'<div class="metrics">'+values.map(([a,b])=>row(a,a==='Horas extra'?'<span id="sumExtra" data-base="'+t.extraBase+'">'+b+'</span>':b)).join('')+'</div>':'')).join('')+'</div>'
+}
+function report(op){
+ const ref=$('#refDay'),scope=$('#scope').selectedIndex
+ if(!ref.value||!ref.checkValidity())return alert('Selecciona una fecha válida.')
+ const prefix=ref.value.slice(0,[4,7,10][scope]),rs=records(x)
+ const keys=[...new Set([...Object.keys(rs),...Object.keys(x.absences??{}),...Object.keys(x.partial??{})])].filter(k=>k.startsWith(prefix)).sort()
+ if(op==='csv'){
+  const csv=['Fecha;Entrada Madrid;Salida Madrid;Duración diaria del tramo;DDT;Nocturna;Tipo de día;Ausencia parcial diaria']
+  for(const d of keys){
+   const r=rs[d]
+   for(const [i,p] of (r?.parts??[null]).entries())csv.push([nice(d),p?stamp(p.a):'',p?p.b===null?'Activo':stamp(p.b):'',dur(p?.seconds??0),+(!!r?.off),+(!!r?.night),dayType(d,r),!i&&x.partial?.[d]?dur(x.partial[d]*60):''].join(';'))
+  }
+  return download('\ufeff'+csv.join('\r\n'),'csv')
+ }
+ const t=totals(rs,prefix)
+ let paper=$('#printReport')??document.createElement('article')
+ paper.id='printReport';document.body.append(paper)
+ paper.innerHTML='<h1>Fichajes TR · '+[prefix,heading(ref.value),nice(ref.value)][scope]+'</h1>'+row('Días trabajados',t.days)+row('Horas trabajadas',dur(t.sum))+t.groups.map(([k,label,values])=>'<h2>'+label+'</h2>'+values.map(v=>row(...v)).join('')).join('')+'<hr>'+keys.map(d=>row(nice(d)+' · '+dayType(d,rs[d]),dur(rs[d]?.sec??0))).join('')
+ window.print()
+}
