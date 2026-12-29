@@ -154,3 +154,26 @@ body{--workBg:#b9efda;--extraBg:#bcdcff;--absenceBg:#e2d3ff;--vacBg:#ffd0c7}
 @media print{body:has(#printReport)>:not(#printReport){display:none!important}#printReport{display:block;color:black}}
 @media(max-height:720px){.history .year .grid{grid-template-rows:repeat(7,10px)}.history .year .grid>*{line-height:10px;font-size:8px}.history .year button{padding:2px}.group{padding:4px 10px}}
 @media(orientation:landscape) and (max-height:550px){body.history main{max-width:none;display:grid;grid-template-columns:1.6fr 1fr;gap:5px}.history .period{grid-column:1/-1}.history .year{grid-template-columns:repeat(4,1fr)}.history .summary{align-self:start}.history .dayCard{grid-row:span 2}.history .slideStage{grid-column:1/-1}}
+.dayTotals,.typeButton,.dailyActions{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.dayTotals>div{flex:1;text-align:center;font-size:13px;color:var(--sub)}
+.dayTotals>div+div{border-left:1px solid #87958f55}
+.dayTotals strong{display:block;color:var(--ink);font-size:clamp(20px,6.1vw,28px)}
+.typeButton{width:100%;font-weight:650;text-align:left}
+.typeButton span:last-child{white-space:nowrap;font-size:13px}
+.entries h2{font-size:16px;margin:0}
+.entries .pager{margin-top:-30px;justify-content:flex-end}
+.entries .pager button{min-width:34px}
+.entries .eventButton{display:block;padding:7px 0;width:100%;background:transparent;text-align:left;border-radius:0;border-bottom:1px solid #83998f36}
+.eventLine{display:grid;grid-template-columns:20px 1fr auto auto 9px;gap:6px;align-items:center;font-size:clamp(12px,3.55vw,16px)}
+.eventLine b,.eventLine>span:last-child{font-size:20px}
+.eventButton small{display:block;padding-left:25px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub)}
+.dailyActions button{font-size:14px;flex:auto}
+#modal:has(#inNote) input,#modal:has(#inNote) button{padding:8px;margin:4px 0}
+#modal:has(#inNote) label{display:block;font-size:14px}
+@media(orientation:landscape) and (max-height:550px){.daily{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.4fr;gap:5px}.entries{grid-column:2;grid-row:1/4}}
+
+.history .baseStats .row{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.history .baseStats .row b,.history .baseStats #workedTime{font-size:clamp(11px,3.55vw,16px)}
+.history .baseStats .row span{font-size:clamp(10px,3vw,13px)}
+.history .baseStats{padding:5px 7px;gap:3px}
+@media(max-height:1000px) and (orientation:portrait){.history .year{grid-template-columns:repeat(4,minmax(0,1fr))}.history .year .grid>*{font-size:clamp(7px,2vw,9px)}}

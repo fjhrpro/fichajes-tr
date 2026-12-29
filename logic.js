@@ -34,6 +34,10 @@ function records(x,t=now(),only=false){
  if(end<next||end===next&&b!==null)break
  }
  }
+ for(const [d,row] of Object.entries(r)){
+  const kind=x.kinds?.[d]
+  if(kind){row.off=kind===9;row.night=kind===8}
+ }
  return r
 }
 let cachedDay,cut
@@ -45,7 +49,13 @@ function validate(x){
  if(x.since!==undefined&&!valid(x.since))fail()
  if(x.absences!==undefined&&(!x.absences||typeof x.absences!=='object'||Array.isArray(x.absences)||Object.entries(x.absences).some(([d,v])=>!valid(d)||![1,2,3,4,5,6].includes(v))))fail()
  for(let p of x.plans)if(!valid(p.from)||![0,1,2].includes(p.mode)||p.mode===0&&(!valid(p.a)||![2,5].includes(week(p.a))))fail()
- if(x.partial!==undefined&&(!x.partial||typeof x.partial!=='object'||Array.isArray(x.partial)||Object.entries(x.partial).some(([d,v])=>!valid(d)||!Number.isInteger(v)||v<1||v>=1440||x.absences?.[d])))fail()
+ if(x.partial!==undefined&&(!x.partial||typeof x.partial!=='object'||Array.isArray(x.partial)||Object.entries(x.partial).some(([d,v])=>!valid(d)||!Number.isInteger(v)||v<1||v>=1440)))fail()
+ const short=s=>typeof s==='string'&&s.length<=500
+ const pairs=(obj,test)=>{if(obj!==undefined&&(!obj||typeof obj!=='object'||Array.isArray(obj)||Object.entries(obj).some(([k,v])=>!test(k,v))))fail()}
+ pairs(x.kinds,(d,c)=>valid(d)&&[7,8,9].includes(c))
+ pairs(x.notes,(k,v)=>/^\d+$/.test(k)&&Array.isArray(v)&&v.length===2&&v.every(short))
+ pairs(x.reasonsByDay,(d,list)=>valid(d)&&Array.isArray(list)&&list.every(a=>a&&Number.isInteger(a.minutes)&&a.minutes>0&&short(a.note))&&list.reduce((n,a)=>n+a.minutes,0)===(x.partial?.[d]??0))
+ if(x.loose!==undefined&&(!Array.isArray(x.loose)||x.loose.some(a=>!a||![0,1].includes(a.side)||!Number.isSafeInteger(a.at)||a.at<946684800||a.at>now()||!short(a.note))))fail()
  let end=0
  for(let row of x.logs){
  if(!Array.isArray(row)||row.length!==2)fail()

@@ -17,7 +17,7 @@ function save(y,done){
  if(busy)return
  y.welcomed=true
  if(y.plans.length&&!y.since)y.since=x.plans.length?shift(today(),-1):today()
- if(y.absences){const rows=records(y);for(const d of Object.keys(y.absences))if(rows[d])delete y.absences[d]}
+
  try{validate(y)}catch(e){alert(e.message);return}
  busy=true
  let tx=db.transaction('data','readwrite'),st=tx.objectStore('data'),q=st.get('current')
@@ -67,7 +67,7 @@ function tick(){
  if(page==='history'&&active()&&!view.querySelector('.slideStage')){
   if(level===2&&focusDay===d){
    $('#dayTime').textContent=dur(s)
-   const badge=$('.dayCard b');badge.textContent=dayType(d,r);badge.className=dayColor(d,r)
+   const live=$('#dayRunning');if(live)live.textContent=dur(Math.max(0,t-last[0]))
   }else if(level<2&&d.startsWith(focusDay.slice(0,level?7:4))){
    const sum=$('#workedTime')
    if(sum)sum.textContent=dur(+sum.dataset.base+s)
@@ -87,7 +87,7 @@ function tick(){
  extra.classList.toggle('blinking',overtime>0&&active())
  $('#bar').style.width=(100*Math.min(s,goal)/Math.max(goal,s))+'%'
  $('#left').textContent=s>goal?'Objetivo superado · +'+dur(s-goal):'Objetivo 7 h 30 min · Faltan '+dur(goal-s)
- $('#flags').innerHTML=(rest(d,x)?r?'<span class="red">DDT</span> ':'Día de libranza ':'')+(r?.night?'<span class="blue">JORNADA NOCTURNA</span>':'')
+ $('#flags').innerHTML=((r?r.off:rest(d,x))?r?'<span class="red">DDT</span> ':'Día de libranza ':'')+(r?.night?'<span class="blue">JORNADA NOCTURNA</span>':'')
  const moves=$('#moves'), key=d+'-'+x.rev
  if(moves.dataset.key!==key){
   const events=[]
@@ -120,15 +120,14 @@ function calendar(){
  if(!turn&&!level)html+='<div class="year">'+months.map((v,i)=>{let a=y+'-'+pad(i+1);return btn('month:'+a,v+grid(a,rs,true),today().startsWith(a)?'today':'')}).join('')+'</div>'
  else if(turn||level===1)html+=(turn?'<section class="turnMonth">':'<section>')+grid(m,rs)+'</section>'
  else {
- html+='<section class="dayCard calendarArea"><small>HORAS TRABAJADAS</small><strong id="dayTime">'+dur(rs[d]?.sec??0)+'</strong><b class="'+dayColor(d,rs[d])+'">'+dayType(d,rs[d])+'</b></section>'
- html+=btn('classify','Tipo de día','wide')
- if(d<=today())html+=btn('intervals','Consultar o editar fichajes','wide')
+ html+=daily(d,rs[d])
  }
  if(!turn&&level<2)html+=summary(rs,level?m:y)
  view.dataset.asOf=today()
  view.innerHTML=html
  
  
+ if($('#dayRows'))paginate($('#dayRows'),6,0)
  view.querySelectorAll('.period,.year,.grid,.intervals').forEach(el=>el.classList.add('calendarArea'))
 
 }
@@ -234,11 +233,6 @@ function ask(d,auto){
  }}catch{}
  }
 }
-function edit(i){
- let a=x.logs[i],d=focusDay+'T'
- modal.innerHTML='<h2>'+(a?'Editar':'Añadir')+' intervalo</h2><p>Hora de Madrid</p>Entrada<input id="start" type="datetime-local" step="1" value="'+(a?stamp(a[0]):d+'08:00:00')+'">Salida<input id="end" type="datetime-local" step="1" value="'+(a?a[1]===null?'':stamp(a[1]):d+'15:30:00')+'"><small>Deja la salida vacía para mantenerlo activo.</small>'+btn('save:'+i,'Guardar','wide primary')+btn('cancel','Cancelar','wide')+(a?btn('delete:'+i,'Eliminar','wide red'):'')
- modal.showModal()
-}
 modal.oncancel=e=>{if(modal.querySelector('[data-op="welcome"]'))e.preventDefault()}
 let finger=null,ignoreUntil=0
 view.addEventListener('touchstart',e=>{
@@ -258,30 +252,26 @@ document.onclick=async e=>{
  let b=e.target.closest('[data-op]');if(e.isTrusted&&performance.now()<ignoreUntil&&page==='history')return;if(!b||busy||!x)return
  let [op,arg]=b.dataset.op.split(':'),y=structuredClone(x),i=+arg
  if(op==='fold'){fold=fold===arg?'':arg;return render()}
- if(op==='intervals'){
-  const parts=records(x)[focusDay]?.parts??[]
-  modal.innerHTML='<h2>'+nice(focusDay)+'</h2><div id="parts">'+parts.map(a=>btn('edit:'+a.i,stamp(a.a).replace('T',' ')+' → '+(a.b===null?'En curso':stamp(a.b).replace('T',' '))+'<br>En esta fecha · '+dur(a.seconds),'wide')).join('')+'</div>'+btn('edit:-1','+ Añadir intervalo','wide primary')+btn('cancel','Cerrar','wide')
-  paginate($('#parts'),3,0);modal.showModal();return
- }
+ if(op==='startRow'||op==='endRow')return edit(i,op==='endRow'?1:0)
+ if(op==='loose')return edit(-1,x.loose[i].side,i)
+ if(op==='justified')return absenceEditor(i)
+ if(op==='storeAbs'||op==='dropAbs')return changeAbsence(y,i,op==='dropAbs')
+ if(op==='removeRow'||op==='delete'||op==='save')return changeInterval(y,op)
  if(op==='welcome'){page='turn';focusDay=today();return save(y)}
  if(op==='review')return ask(arg,false)
  if(op==='classify')return classify(focusDay)
  if(op==='category'){
   const code=Number($('#category').value)
-  if(code>0&&code<7&&records(x)[pendingDay])return alert('Ya hay fichajes. Puedes indicar una ausencia parcial o corregir los intervalos.')
-  y.absences??={};y.partial??={}
-  delete y.partial[pendingDay];delete y.absences[pendingDay]
-  if(code===7){
-   const parts=$('#absenceTime').value.split(':').map(Number),mins=parts[0]*60+parts[1]
-   if(!Number.isInteger(mins)||mins<=0)return alert('Introduce la duración de la ausencia en horas y minutos.')
-   y.partial[pendingDay]=mins
-  }else if(code)y.absences[pendingDay]=code
+  y.kinds??={};y.absences??={}
+  delete y.kinds[pendingDay];delete y.absences[pendingDay]
+  if(code>=7)y.kinds[pendingDay]=code
+  else if(code)y.absences[pendingDay]=code
   return save(y)
  }
  if(op==='reason'){
- if(i===3)return classify(pendingDay,3)
+ if(i===3){modal.close();page='history';level=2;focusDay=pendingDay;render();return classify(pendingDay,3)}
  if(!i){modal.close();page='history';level=2;focusDay=pendingDay;render();scrollTo(0,0);return edit(-1)}
- y.absences??={};if(y.partial)delete y.partial[pendingDay];y.absences[pendingDay]=i
+ y.absences??={};if(y.kinds)delete y.kinds[pendingDay];y.absences[pendingDay]=i
  return save(y,()=>notice('Motivo registrado · '+nice(pendingDay)))
  }
  if(op==='settings'){if(!credits.inert)info(false);return togglePanel(curtain.inert)}
@@ -344,13 +334,6 @@ document.onclick=async e=>{
  }
  if(op==='edit'){modal.close();return edit(i)}
  if(op==='cancel')return modal.close()
- if(op==='save'){
- try{
- let a=local($('#start').value),v=$('#end').value
- y.logs.splice(i<0?y.logs.length:i,i<0?0:1,[a,v?local(v):null]);y.logs.sort((a,b)=>a[0]-b[0]);save(y)
- }catch(err){alert(err.message)}return
- }
- if(op==='delete'){if(confirm('¿Eliminar el intervalo completo?')){y.logs.splice(i,1);save(y)}return}
  if(op==='backup')return download(JSON.stringify(x),'json')
  if(op==='restore'){
  let q=db.transaction('data').objectStore('data').getAllKeys()
@@ -490,15 +473,12 @@ document.addEventListener('keydown',e=>{
 
 
 let fold=''
-const types=['Según turno','Recuperación de festivo','Baja médica','Ausencia justificada · día completo','Asunto propio','Vacaciones','Otros','Ausencia justificada · horas']
+const types=['Automático según turno y fichajes','Recuperación de Festivo','Baja Médica','Ausencia Justificada','Asuntos Propios','Vacaciones','Otros','Jornada Normal','Jornada Nocturna','DDT']
 function overtimeFor(r){return !r||r.off?0:Math.max(0,r.sec-goal)}
 function classify(d,initial){
  pendingDay=d
- const type=initial??(x.partial?.[d]?7:x.absences?.[d]??0),worked=!!records(x)[d]
- modal.innerHTML='<h2>Tipo de día · '+nice(d)+'</h2><select aria-label="Tipo de día" id="category">'+types.map((v,i)=>'<option value="'+i+'" '+(type===i?'selected ':'')+(worked&&i&&i!==7?'disabled':'')+'>'+v+'</option>').join('')+'</select><label id="timeLabel">Duración en horas y minutos<input id="absenceTime" type="time" value="'+dur((x.partial?.[d]??60)*60).slice(0,5)+'"></label><p>'+(worked?'Con fichajes solo puedes añadir una ausencia parcial. ':'')+'Elige «Según turno» para quitar el motivo manual.</p>'+btn('category','Guardar','wide primary')+btn('cancel','Cancelar','wide')
- const select=$('#category')
- select.onchange=()=>{$('#timeLabel').hidden=select.value!=='7';fitDialog(modal)}
- select.onchange()
+ const type=initial??x.absences?.[d]??x.kinds?.[d]??0
+ modal.innerHTML='<h2>Tipo de día · '+nice(d)+'</h2><select aria-label="Tipo de día" id="category">'+[0,7,8,5,4,2,3,1,9,6].map(i=>'<option value="'+i+'" '+(type===i?'selected':'')+'>'+types[i]+'</option>').join('')+'</select><small>La clasificación manual se conserva al cambiar de turno. Para justificar solo unas horas, añade una fila de ausencia.</small>'+btn('category','Guardar','wide primary')+btn('cancel','Cancelar','wide')
  if(!modal.open)modal.showModal()
 }
 function dayColor(d,r){
@@ -506,18 +486,14 @@ function dayColor(d,r){
  if(ab===5)return 'vacation'
  if(ab||x.partial?.[d])return x.partial?.[d]&&r?(extra?'mixedExtra':'mixedWork'):'absence'
  if(extra)return 'extras'
- return r?'ordinary':rest(d,x)?'free':''
+ return r?'ordinary':x.kinds?.[d]?(x.kinds[d]===7?'ordinary':'extras'):rest(d,x)?'free':''
 }
 function dayType(d,r){
- const labels=[]
- if(r){
-  labels.push(r.off?'DDT':'Jornada ordinaria')
-  if(r.night)labels.push('Nocturna')
-  if(overtimeFor(r))labels.push('Extra +'+dur(overtimeFor(r)))
- }else if(x.absences?.[d])labels.push(types[x.absences[d]])
- else labels.push(rest(d,x)?'Libranza':'Día laborable')
- if(x.partial?.[d])labels.push('Ausencia justificada · '+dur(x.partial[d]*60).slice(0,5))
- return labels.join(' · ')
+ const manual=x.absences?.[d]??x.kinds?.[d]
+ if(manual)return types[manual]
+ if(!r&&x.partial?.[d])return types[3]+' · parcial'
+ if(!r&&rest(d,x))return 'Libranza'
+ return [r?.off?'DDT':'',r?.night?'Jornada Nocturna':''].filter(Boolean).join(' · ')||types[7]
 }
 function totals(rs,prefix){
  const match=k=>k.startsWith(prefix),days=Object.keys(rs).filter(match)
@@ -535,9 +511,17 @@ function totals(rs,prefix){
   ['vacation','Vacaciones',[['Días disfrutados',quota(5,30)]]]
  ]}
 }
+function annualTarget(year,state){
+ const plan={...state,holidays:[]}
+ let days=0
+ for(let d=year+'-01-01';d.startsWith(year);d=shift(d,1)){
+  if(!rest(d,plan))days++
+ }
+ return Math.max(0,days-4-30-14)*goal
+}
 function summary(rs,prefix){
  const t=totals(rs,prefix)
- return '<div class="summary"><div class="ordinary baseStats">'+row('Días trabajados',t.days)+row('Horas trabajadas','<span id="workedTime" data-base="'+t.base+'">'+dur(t.sum)+'</span>')+'</div>'+
+ return '<div class="summary"><div class="ordinary baseStats">'+row('Días',t.days)+row('Horas','<span id="workedTime" data-base="'+t.base+'">'+dur(t.sum)+'</span>')+(prefix.length===4?row('Objetivo',dur(annualTarget(prefix,x)).slice(0,-3)+' h'):'')+'</div>'+
  t.groups.map(([k,label,values])=>'<button class="group '+k+'" data-op="fold:'+k+'" aria-expanded="'+(fold===k)+'">'+label+'<span>'+(fold===k?'−':'+')+'</span></button>'+(fold===k?'<div class="metrics">'+values.map(([a,b])=>row(a,a==='Horas extra'?'<span id="sumExtra" data-base="'+t.extraBase+'">'+b+'</span>':b)).join('')+'</div>':'')).join('')+'</div>'
 }
 function report(op){
@@ -556,6 +540,114 @@ function report(op){
  const t=totals(rs,prefix)
  let paper=$('#printReport')??document.createElement('article')
  paper.id='printReport';document.body.append(paper)
- paper.innerHTML='<h1>Fichajes TR · '+[prefix,heading(ref.value),nice(ref.value)][scope]+'</h1>'+row('Días trabajados',t.days)+row('Horas trabajadas',dur(t.sum))+t.groups.map(([k,label,values])=>'<h2>'+label+'</h2>'+values.map(v=>row(...v)).join('')).join('')+'<hr>'+keys.map(d=>row(nice(d)+' · '+dayType(d,rs[d]),dur(rs[d]?.sec??0))).join('')
+ paper.innerHTML='<h1>Fichajes TR · '+[prefix,heading(ref.value),nice(ref.value)][scope]+'</h1>'+row('Días',t.days)+row('Horas',dur(t.sum))+t.groups.map(([k,label,values])=>'<h2>'+label+'</h2>'+values.map(v=>row(...v)).join('')).join('')+'<hr>'+keys.map(d=>row(nice(d)+' · '+dayType(d,rs[d]),dur(rs[d]?.sec??0))).join('')
  window.print()
+}
+
+function safe(value){
+ const el=document.createElement('span')
+ el.textContent=value??''
+ return el.innerHTML.replaceAll('"','&quot;')
+}
+function absenceRows(data,d){
+ return data.reasonsByDay?.[d]??(data.partial?.[d]?[{minutes:data.partial[d],note:''}]:[])
+}
+function daily(d,r){
+ const parts=r?.parts??[],entries=[]
+ let outside=0
+ function line(t,side,op,amount,note){
+  const icon=['→','←','◷'][side],label=['Entrada','Salida','Justificada'][side]
+  const at=t===null?'':stamp(t).slice(11)
+  const suffix=t!==null&&date(t)!==d?' · '+nice(date(t)).slice(0,5):''
+  return btn(op,'<span class="eventLine"><b class="'+['good','red','blue'][side]+'">'+icon+'</b><span>'+label+suffix+'</span><time>'+at+'</time><strong>'+amount+'</strong><span>›</span></span>'+(note?'<small>'+safe(note)+'</small>':''),'eventButton')
+ }
+ for(const [j,p] of parts.entries()){
+  if(j>0)outside+=Math.max(0,p.a-parts[j-1].b)
+  const notes=x.notes?.[p.a]??[]
+  entries.push([p.a,line(p.a,0,'startRow:'+p.i,p.b===null?'<span id="dayRunning">'+dur(now()-p.a)+'</span>':dur(p.b-p.a),notes[0])])
+  if(p.b!==null)entries.push([p.b,line(p.b,1,'endRow:'+p.i,dur(p.b-p.a),notes[1])])
+ }
+ x.loose?.forEach((a,i)=>{if(date(a.at)===d)entries.push([a.at,line(a.at,a.side,'loose:'+i,'Pendiente',a.note)])})
+ const rows=entries.sort((a,b)=>a[0]-b[0]).map(e=>e[1])
+ absenceRows(x,d).forEach((a,i)=>rows.push(line(null,2,'justified:'+i,dur(a.minutes*60),a.note)))
+ return '<div class="daily"><section class="dayTotals calendarArea"><div>Trabajado<strong id="dayTime">'+dur(r?.sec??0)+'</strong></div><div>Tiempo de salida<strong id="outside">'+dur(outside)+'</strong></div></section>'+
+ btn('classify','<span>'+dayType(d,r)+'</span><span>Editar ›</span>','typeButton '+dayColor(d,r))+
+ '<section class="entries"><h2>Movimientos</h2><div id="dayRows">'+(rows.join('')||'<p>Sin movimientos</p>')+'</div></section><div class="dailyActions">'+(d<=today()?btn('edit:-1','+ Fichaje','primary'):'')+btn('justified:-1','+ Ausencia justificada')+'</div></div>'
+}
+let editing=null
+function field(id,label,value){
+ return '<label>'+label+'<input id="'+id+'" maxlength="500" placeholder="Nota opcional" value="'+safe(value)+'"></label>'
+}
+function edit(i,side=0,loose=-1){
+ const orphan=x.loose?.[loose],log=x.logs[i],d=focusDay+'T'
+ const times=log?[...log]:['','']
+ const notes=log?[...(x.notes?.[log[0]]??['',''])]:['','']
+ if(orphan){times[orphan.side]=orphan.at;notes[orphan.side]=orphan.note}
+ const values=times.map((t,k)=>t?stamp(t):log||orphan?'':d+(k?'15:30:00':'08:00:00'))
+ editing={i,side,loose,rev:x.rev,values,times}
+ modal.innerHTML='<h2>'+(log||orphan?'Editar '+(side?'salida':'entrada'):'Nuevo fichaje')+'</h2>'+
+ '<label class="good">→ Entrada<input id="start" type="datetime-local" step="1" value="'+values[0]+'"></label>'+field('inNote','Nota de entrada',notes[0])+
+ '<label class="red">← Salida<input id="end" type="datetime-local" step="1" value="'+values[1]+'"></label>'+field('outNote','Nota de salida',notes[1])+
+ '<small>Hora de Madrid. Deja la salida vacía para mantener un fichaje activo.</small>'+btn('save','Guardar','wide primary')+
+ (log&&log[1]!==null?btn('removeRow','Borrar solo la '+(side?'salida':'entrada'),'wide red'):'')+
+ (log||orphan?btn('delete',orphan||log?.[1]===null?'Borrar fila':'Borrar intervalo completo','wide red'):'')+btn('cancel','Cancelar','wide')
+ modal.showModal()
+}
+function changeInterval(y,op){
+ const {i,side,loose,rev,values,times}=editing
+ if(rev!==x.rev)return modal.close()
+ const log=y.logs[i]
+ y.notes??={};y.loose??=[]
+ if(op==='removeRow'){
+  if(!confirm('¿Borrar solo esta fila? La otra quedará pendiente y no sumará horas hasta completarla.'))return
+  const k=1-side
+  y.loose.push({side:k,at:log[k],note:y.notes[log[0]]?.[k]??''})
+ }
+ if(op==='delete'&&!confirm(log&&log[1]!==null?'¿Borrar la entrada y la salida con sus notas?':'¿Borrar esta fila y su nota?'))return
+ if(log){y.logs.splice(i,1);delete y.notes[log[0]]}
+ if(loose>=0)y.loose.splice(loose,1)
+ if(op==='save'){
+  try{
+   const read=(id,k)=>{
+    const val=$(id).value
+    if(!val)return null
+    if(times[k]&&(val===values[k]||val+':00'===values[k]))return times[k]
+    return local(val)
+   }
+   const a=read('#start',0),b=read('#end',1),notes=[$('#inNote').value.trim(),$('#outNote').value.trim()]
+   if(a===null&&b===null)throw Error('Indica una entrada o una salida.')
+   if(a===null||loose>=0&&b===null){
+    const k=a===null?1:0
+    if(notes[1-k])throw Error('Completa ambas horas para guardar las dos notas.')
+    y.loose.push({side:k,at:a??b,note:notes[k]})
+   }else{
+    if(y.logs.some(l=>l[0]===a))throw Error('Ya hay una entrada a esa hora.')
+    y.logs.push([a,b]);y.logs.sort((u,v)=>u[0]-v[0])
+    if(notes.some(Boolean))y.notes[a]=notes
+   }
+  }catch(err){alert(err.message);return}
+ }
+ save(y)
+}
+function absenceEditor(i){
+ const a=absenceRows(x,focusDay)[i]
+ modal.innerHTML='<h2>Ausencia justificada</h2><p>'+nice(focusDay)+'</p><label>Duración (horas y minutos)<input type="time" id="absenceTime" value="'+dur((a?.minutes??60)*60).slice(0,5)+'"></label>'+field('absenceNote','Nota',a?.note)+'<small>Se suma a las horas justificadas por separado del tiempo trabajado y las pausas.</small>'+btn('storeAbs:'+i,'Guardar','wide primary')+(a?btn('dropAbs:'+i,'Borrar fila','wide red'):'')+btn('cancel','Cancelar','wide')
+ modal.showModal()
+}
+function changeAbsence(y,i,remove){
+ const d=focusDay,list=absenceRows(y,d)
+ if(remove){
+  if(!confirm('¿Borrar esta ausencia y su nota?'))return
+  list.splice(i,1)
+ }else{
+  const [h,m]=$('#absenceTime').value.split(':').map(Number),minutes=h*60+m
+  if(!Number.isInteger(minutes)||minutes<=0)return alert('Introduce una duración válida.')
+  list.splice(i<0?list.length:i,i<0?0:1,{minutes,note:$('#absenceNote').value.trim()})
+ }
+ const total=list.reduce((n,a)=>n+a.minutes,0)
+ if(total>=1440)return alert('Las horas parciales deben sumar menos de 24 horas.')
+ y.partial??={};y.reasonsByDay??={}
+ if(total){y.partial[d]=total;y.reasonsByDay[d]=list}
+ else{delete y.partial[d];delete y.reasonsByDay[d]}
+ save(y)
 }

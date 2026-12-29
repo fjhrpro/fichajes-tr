@@ -48,7 +48,9 @@ En Ajustes puedes permitir notificaciones del sistema. Con la app cerrada no hay
 
 ## Consultar, corregir y exportar
 
-En **Histórico** se muestran los doce meses. Pulsa en un mes para ver sus días y en una fecha para consultar las horas y el tipo de jornada. Desliza sobre el calendario para avanzar o retroceder. Usa **Consultar o editar fichajes** para corregir entradas y salidas.
+En **Histórico** se muestran los doce meses. Pulsa en un mes para ver sus días y en una fecha para consultar las horas y el tipo de jornada. Desliza sobre el calendario para avanzar o retroceder. Pulsa una entrada o salida para corregir la hora, añadir una nota o borrar el movimiento. Si queda una marca pendiente, completa el intervalo para que vuelva a sumar. El tiempo de salida suma las pausas entre una salida y la siguiente entrada del día. Puedes añadir intervalos, registrar horas de ausencia justificada y cambiar el tipo de jornada. Vuelve a Automático para aplicar el turno y los fichajes.
+
+El objetivo anual en horas y minutos descuenta las libranzas del turno y 48 días adicionales (4 de asuntos propios, 30 de vacaciones y 14 festivos). Cada día restante suma 7 h 30 min. En un turno personalizado el cálculo depende de que marques todas las libranzas del año.
 
 El resumen anual o mensual muestra días y horas trabajados en verde. Toca una sección para abrirla y cerrar las demás.
 
