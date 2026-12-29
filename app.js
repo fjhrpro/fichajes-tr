@@ -274,7 +274,7 @@ document.onclick=async e=>{
  if(['clock','history','turn'].includes(op)){fold='';togglePanel(false);page=op;focusDay=today();level=0;mode=x.plans.at(-1)?.mode??0;scrollTo(0,0)}
  if(op==='punch'){
  let entering=!active();tone(entering)
- if(entering)y.logs.push([now(),null]);else y.logs.at(-1)[1]=now()
+ if(entering){y.kayak=!y.kayak;y.logs.push([now(),null])}else y.logs.at(-1)[1]=now()
  navigator.storage?.persist?.().catch(()=>{})
  return save(y)
  }
@@ -711,8 +711,9 @@ function typeMenu(d,r){
 
 function punchIcon(working){
  const still=matchMedia('(prefers-reduced-motion: reduce)').matches
- const duration=working?'1.65s':'5.6s'
- const times=working?[0,.14,.23,.29,.34,.39,.45,.53,.64,.76,.88,1]:[0,.12,.19,.25,.36,.44,.53,.62,.7,.8,.88,.94,1]
+ const rowing=working&&x.kayak===true
+ const duration=rowing?'1.9s':working?'1.65s':'5.6s'
+ const times=rowing?Array.from({length:9},(_,i)=>i/8):working?[0,.14,.23,.29,.34,.39,.45,.53,.64,.76,.88,1]:[0,.12,.19,.25,.36,.44,.53,.62,.7,.8,.88,.94,1]
  function motion(attr,values){
   if(still)return ''
   const tag=attr==='rotate'?'animateTransform':'animate'
@@ -729,6 +730,23 @@ function punchIcon(working){
  function head(points,r){
   return '<circle cx="'+points[0][0]+'" cy="'+points[0][1]+'" r="'+r+'">'+motion('cx',points.map(p=>p[0]))+motion('cy',points.map(p=>p[1]))+'</circle>'
  }
+function kayaker(){
+ const angles=[34,24,0,-24,-34,-24,0,24,34]
+ const lean=[4,3,0,-3,-4,-3,0,3,4]
+ const arm=side=>limb(angles.map((a,i)=>{
+  const rad=a*Math.PI/180
+  return [50+lean[i]+side*11,37,50+side*22,46+side*11*Math.sin(rad),50+side*18*Math.cos(rad),51+side*18*Math.sin(rad)]
+ }),7)
+ const blade='<path d="M75 51C84 49 98 39 99 50S85 55 75 51Z"/>'
+ const paddle='<g stroke="white" stroke-width="1.5" paint-order="stroke"><path d="M8 49.5H92V52.5H8Z"/>'+blade+'<g transform="rotate(180 50 51)">'+blade+'</g></g>'
+ const splash=side=>'<g opacity="0">'+motion('opacity',angles.map(a=>a*side>30?1:0))+'<path d="M'+(50+side*31)+' 77l'+side*2+' -8 2 7z"/><circle cx="'+(50+side*35)+'" cy="68" r="1.7"/></g>'
+ return '<g class="kayak" color="black" fill="black">'+
+  limb(lean.map(v=>[50,62,50+v,40]),24)+arm(-1)+arm(1)+
+  '<g stroke="white" stroke-width="1.4">'+head(lean.map(v=>[50+v,23]),9)+
+  limb(lean.map(v=>[42+v,21,58+v,21]),2).replace('currentColor','white')+
+  '<path d="M24 70Q46 51 77 65Q52 78 24 70Z"/><path d="M16 58Q22 86 79 66Q30 100 16 58Z"/><path d="M28 86Q48 87 76 72Q46 96 28 86Z"/></g>'+
+  rotate(angles,50,51,paddle)+splash(-1)+splash(1)+'</g>'
+}
  function miner(){
   const swing=[-130,-140,-121,-86,-42,-4,-11,-7,-24,-66,-107,-130]
   const lean=[0,-2,0,3,7,10,9,10,7,4,1,0]
@@ -759,5 +777,5 @@ function punchIcon(working){
    accessory([0,0,0,0,0,1,1,1,0,0,0,0,0],'<path transform="rotate(-25 51 14)" d="M36 13H41V3H60V13H66V16H36Z"/>')+
    accessory([0,0,0,0,0,0,0,0,1,1,1,0,0],'<circle cx="81" cy="66" r="5"/><path d="M83 66V47L94 44V49L86 52V66Z"/>'))
  }
- return '<svg class="punchIcon" viewBox="0 0 100 100" fill="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(working?miner():dancer())+'</svg>'
+ return '<svg class="punchIcon" viewBox="0 0 100 100" fill="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(rowing?kayaker():working?miner():dancer())+'</svg>'
 }
