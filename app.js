@@ -90,7 +90,7 @@ function grid(m,rows,mini=false){
 function calendar(){
  let turn=page==='turn',d=focusDay,m=d.slice(0,7),y=m.slice(0,4),rs=turn?{}:records(x),p=x.plans.at(-1)
  let html='<h1>'+(turn?'Turno de libranza':'Histórico')+'</h1>'
- if(turn)html+='<section><select aria-label="Tipo de turno" id="mode">'+modes.map((v,i)=>'<option '+(i===mode?'selected':'')+'>'+v+'</option>').join('')+'</select>'+['Marca el primer miércoles o sábado de tu próxima libranza. Ciclo de 3 libres, 7 trabajados, 4 libres y 7 trabajados.'+(p?.mode===0?' Referencia · '+nice(p.a):' Pendiente de fecha.'),'Libras sábados y domingos.','Toca cada fecha para marcar o quitar la libranza.'][mode]+'</section>'
+ if(turn)html+='<section><select aria-label="Tipo de turno" id="mode">'+modes.map((v,i)=>'<option '+(i===mode?'selected':'')+'>'+v+'</option>').join('')+'</select>'+['Marca el primer miércoles o sábado de tu próxima libranza.','Libras sábados y domingos.','Toca cada fecha para marcar o quitar la libranza.'][mode]+'</section>'
  else html+='<div class="row">'+(level?btn('back',level===1?'‹ Año':'‹ Mes'):'')+btn('today','Hoy')+'</div>'
  html+='<div class="row">'+btn('prev','‹')+'<h2>'+(turn||level===1?heading(d):level===0?y:nice(d))+'</h2>'+btn('next','›')+'</div>'
  if(!turn&&!level)html+='<div class="year">'+months.map((v,i)=>{let a=y+'-'+pad(i+1);return btn('month:'+a,v+grid(a,rs,true),today().startsWith(a)?'today':'')}).join('')+'</div>'
@@ -119,7 +119,7 @@ function download(body,ext){
 }
 function restore(y){try{validate(y);if(confirm('¿Sustituir el registro actual por esta copia de '+y.logs.length+' intervalos?')){mode=y.plans.at(-1)?.mode??0;save(y,()=>notice('Copia restaurada'))}}catch{alert('Copia no válida')}}
 function plan(y,m,a){
- y.plans=[{from:'2000-01-01',mode:m,a}];save(y)
+ y.plans=[{from:'2000-01-01',mode:m,a}];save(y,()=>notice('Turno guardado'))
 }
 document.onchange=async e=>{
  if(e.target.id==='mode'){mode=e.target.selectedIndex;if(mode)plan(structuredClone(x),mode);else render()}
@@ -233,5 +233,57 @@ document.onclick=async e=>{
  }
  render()
 }
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{tick()}).catch(()=>notice('Sin caché offline. Comprueba la red.'))
 
+// La actualización solo sustituye los recursos de la app. IndexedDB se conserva.
+if('serviceWorker' in navigator){
+ const sw=navigator.serviceWorker
+ let registration,offered,applying=false
+ const box=document.createElement('dialog')
+ document.body.append(box)
+ box.innerHTML='<h2>Nueva versión disponible</h2><p>¿Quieres actualizar Fichajes TR? Se conservarán el turno, el histórico y cualquier fichaje en curso.</p><button class="wide primary">Actualizar ahora</button><button class="wide">Más tarde</button>'
+ const [accept,later]=box.querySelectorAll('button')
+ const offer=()=>{
+  const worker=registration?.waiting
+  if(!worker||!sw.controller||worker===offered||!x||busy||document.hidden||modal.open||box.open)return
+  offered=worker
+  box.showModal()
+ }
+ later.onclick=()=>box.close()
+ accept.onclick=()=>{
+  const worker=registration.waiting
+  if(!worker){box.close();location.reload();return}
+  if(busy)return
+  applying=true
+  accept.disabled=later.disabled=true
+  accept.textContent='Actualizando…'
+  worker.postMessage('apply-update')
+  setTimeout(()=>{
+   if(!applying)return
+   applying=false;offered=null;box.close()
+   accept.disabled=later.disabled=false;accept.textContent='Actualizar ahora'
+   notice('No se pudo completar la actualización. Vuelve a abrir la app.')
+  },15000)
+ }
+ box.oncancel=e=>{if(applying)e.preventDefault()}
+ sw.addEventListener('controllerchange',()=>{
+  if(applying||box.open){applying=false;location.reload()}
+ })
+ function check(){
+  if(!registration||document.hidden)return
+  offer()
+  registration.update().catch(()=>{})
+ }
+ sw.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
+  registration=reg
+  function watch(){
+   const w=reg.installing
+   w?.addEventListener('statechange',()=>{if(w.state==='installed')setTimeout(offer,50)})
+  }
+  watch();reg.addEventListener('updatefound',watch)
+  offer()
+  setInterval(check,30*60*1000)
+  setInterval(offer,2500)
+  window.addEventListener('online',check)
+  document.addEventListener('visibilitychange',check)
+ }).catch(()=>{if(!sw.controller)notice('Sin caché offline. Comprueba la red.')})
+}

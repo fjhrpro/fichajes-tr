@@ -59,3 +59,9 @@ Los registros permanecen en IndexedDB en tu dispositivo. No se envían a GitHub 
 Después de la primera carga completa puedes usar la app sin conexión. Para recibir cambios cierra todas las ventanas de la app y vuelve a abrirla con conexión. No borres los datos del sitio para actualizar.
 
 En **Ajustes** puedes guardar una copia JSON en Archivos e importarla en otro dispositivo. Importar sustituye el registro actual. Se guardan también copias locales de hasta 30 días con cambios. Si borras los datos del sitio puedes perder tanto el histórico como las copias internas. Exporta una copia externa regularmente y antes de cambiar de teléfono.
+
+## Actualizaciones
+
+La aplicación comprueba si hay una versión nueva al abrirla, al volver a primer plano, al recuperar la conexión y cada 30 minutos de uso. Cuando la nueva versión está descargada y pendiente de activación, pulsa **Actualizar ahora** para recargarla o **Más tarde** para seguir usando la actual. Al cerrar todas las ventanas el navegador puede activar una actualización automáticamente. Los turnos y fichajes se guardan por separado en IndexedDB. No desinstales la aplicación ni borres los datos del sitio para actualizar.
+
+Para publicar cambios de la interfaz, incrementa la versión de la caché en sw.js en el mismo commit.
