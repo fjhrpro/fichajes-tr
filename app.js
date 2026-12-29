@@ -335,6 +335,7 @@ if('serviceWorker' in navigator){
 }
 
 function paginate(container,size,start){
+ container.swipeController?.abort()
  const items=[...container.children]
  if(items.length<=size)return
  let index=start
@@ -348,8 +349,31 @@ function paginate(container,size,start){
   label.textContent=(index+1)+' / '+Math.ceil(items.length/size)
   layout()
  }
- prev.onclick=()=>{index--;show()}
- next.onclick=()=>{index++;show()}
+ function change(step){
+  if(index+step<0||(index+step)*size>=items.length)return
+  index+=step
+  show()
+  if(container.id==='moves'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   for(const item of items)if(!item.hidden)item.animate([{transform:'translateX('+step*100+'%)',opacity:.25},{transform:'translateX(0)',opacity:1}],{duration:270,easing:'ease-out'})
+  }
+ }
+ prev.onclick=()=>change(-1)
+ next.onclick=()=>change(1)
+ if(container.id==='moves'){
+  let start
+  container.swipeController=new AbortController()
+  const signal=container.swipeController.signal
+  container.addEventListener('touchstart',e=>{start=e.touches.length===1?e.touches[0]:null},{signal})
+  container.addEventListener('touchcancel',()=>{start=null},{signal})
+  container.addEventListener('touchend',e=>{
+   if(!start)return
+   const end=e.changedTouches[0],dx=end.clientX-start.clientX,dy=end.clientY-start.clientY
+   start=null
+   if(Math.abs(dx)<40||Math.abs(dx)<1.5*Math.abs(dy))return
+   if(e.cancelable)e.preventDefault()
+   change(dx<0?1:-1)
+  },{signal,passive:false})
+ }
  container.before(pager)
  show()
 }
