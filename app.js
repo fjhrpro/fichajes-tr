@@ -43,7 +43,7 @@ function render(){
  document.body.classList.toggle('clock',page==='clock')
  document.body.classList.toggle('history',page==='history')
  if(page==='clock'){
- view.innerHTML='<div class="center"><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i><i id="extra"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section id="journal"><b>Entradas y Salidas</b><div id="moves" tabindex="0"></div></section>'
+ view.innerHTML='<div class="center"><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i><i id="extra"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+punchIcon(active())+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section id="journal"><b>Entradas y Salidas</b><div id="moves" tabindex="0"></div></section>'
  }
  else calendar()
  tick()
@@ -707,4 +707,57 @@ function updateRow(y,key,remove){
 function typeMenu(d,r){
  const code=x.absences?.[d]??x.kinds?.[d]??0
  return '<select id="category" aria-label="Tipo de jornada" class="typeButton '+dayColor(d,r)+'">'+[0,7,8,5,4,2,3,1,9,6].map(i=>'<option value="'+i+'" '+(code===i?'selected':'')+'>'+safe(i?types[i]:code?'Automático':dayType(d,r)+' · Automático')+'</option>').join('')+'</select>'
+}
+
+function punchIcon(working){
+ const still=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const duration=working?'1.65s':'5.6s'
+ const times=working?[0,.14,.23,.29,.34,.39,.45,.53,.64,.76,.88,1]:[0,.12,.19,.25,.36,.44,.53,.62,.7,.8,.88,.94,1]
+ function motion(attr,values){
+  if(still)return ''
+  const tag=attr==='rotate'?'animateTransform':'animate'
+  return '<'+tag+' attributeName="'+(attr==='rotate'?'transform" type="rotate':attr)+'" dur="'+duration+'" repeatCount="indefinite" keyTimes="'+times.join(';')+'" values="'+values.join(';')+'"/>'
+ }
+ function limb(points,width){
+  const paths=points.map(p=>'M'+p.join(' '))
+  return '<path fill="none" stroke="currentColor" stroke-width="'+width+'" d="'+paths[0]+'">'+motion('d',paths)+'</path>'
+ }
+ function rotate(angles,cx,cy,body){
+  const values=angles.map(a=>[a,cx,cy].join(' '))
+  return '<g transform="rotate('+values[0]+')">'+motion('rotate',values)+body+'</g>'
+ }
+ function head(points,r){
+  return '<circle cx="'+points[0][0]+'" cy="'+points[0][1]+'" r="'+r+'">'+motion('cx',points.map(p=>p[0]))+motion('cy',points.map(p=>p[1]))+'</circle>'
+ }
+ function miner(){
+  const swing=[-130,-140,-121,-86,-42,-4,-11,-7,-24,-66,-107,-130]
+  const lean=[0,-2,0,3,7,10,9,10,7,4,1,0]
+  const grip=(a,r)=>[49+r*Math.cos(a*Math.PI/180),47+r*Math.sin(a*Math.PI/180)].map(Math.round)
+  const arm=(r,elbows)=>limb(swing.map((a,i)=>[29+lean[i],43+lean[i]/2,...elbows[i],...grip(a,r)]),7)
+  const chips=[[65,48],[76,43],[57,57]].map(([x,y])=>'<circle r="2.4" cx="80" cy="61" opacity="0">'+motion('opacity',[0,0,0,0,0,1,1,1,0,0,0,0])+motion('cx',[80,80,80,80,80,80,(80+x)/2,x,x-5,x,x,80])+motion('cy',[61,61,61,61,61,61,y+3,y,y+9,y,y,61])+'</circle>').join('')
+  return '<path d="M56 94L63 79 72 76 78 61 89 58 97 70V94Z"/>'+chips+
+   limb(lean.map(v=>[23,62,24-v/3,77,14,90]),10)+limb(lean.map(v=>[23,62,39+v/3,74,45,90]),10)+
+   limb(lean.map(v=>[23,62,26+v/3,51,30+v,43+v/2]),15)+
+   head(lean.map(v=>[33+v,30+v*.6]),8)+
+   limb(lean.map(v=>[24+v,29+v*.6,44+v,29+v*.6]),3)+
+   arm(-7,[[37,54],[36,54],[38,54],[44,56],[47,55],[42,56],[43,56],[42,56],[44,55],[42,56],[38,54],[37,54]])+
+   rotate(swing,49,47,'<path d="M33 45H86V49H33Z M80 29Q94 47 80 65Q86 47 80 29Z"/><circle cx="85" cy="47" r="3.5"/>')+
+   arm(12,[[40,44],[39,46],[41,43],[42,34],[49,33],[51,39],[50,37],[51,39],[49,35],[44,32],[41,39],[40,44]])
+ }
+ function dancer(){
+  // Head, shoulder, hip, elbows and hands, knees and feet in local body coordinates.
+  const flip=[[50,19],[49,34],[42,58],[32,31,34,14],[61,40,74,26],[28,71,12,74],[57,73,53,91]]
+  const tuck=[[51,24],[50,39],[47,58],[34,47,38,61],[65,46,62,60],[27,59,32,76],[67,59,61,77]]
+  const cheer=[[43,18],[49,35],[56,56],[25,28,30,14],[64,29,69,14],[33,71,29,91],[54,72,54,91]]
+  const hat=[[51,19],[49,35],[48,58],[29,43,35,55],[69,32,64,16],[45,73,44,91],[65,71,68,91]]
+  const groove=[[53,18],[52,36],[51,58],[34,41,12,42],[69,45,83,34],[43,74,48,91],[56,76,68,90]]
+  const poses=[flip,flip,tuck,cheer,cheer,hat,hat,hat,groove,groove,groove,tuck,flip]
+  const arms=[3,4,5,6].map(k=>limb(poses.map(p=>[...p[k<5?1:2],...p[k]]),k<5?9:10)).join('')
+  const accessory=(opacity,body)=>'<g opacity="0">'+motion('opacity',opacity)+body+'</g>'
+  return rotate([180,188,270,360,354,360,367,358,360,350,365,450,540],50,50,
+   arms+limb(poses.map(p=>[...p[1],...p[2]]),18)+head(poses.map(p=>p[0]),10)+
+   accessory([0,0,0,0,0,1,1,1,0,0,0,0,0],'<path transform="rotate(-25 51 14)" d="M36 13H41V3H60V13H66V16H36Z"/>')+
+   accessory([0,0,0,0,0,0,0,0,1,1,1,0,0],'<circle cx="81" cy="66" r="5"/><path d="M83 66V47L94 44V49L86 52V66Z"/>'))
+ }
+ return '<svg class="punchIcon" viewBox="0 0 100 100" fill="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(working?miner():dancer())+'</svg>'
 }
