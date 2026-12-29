@@ -712,8 +712,8 @@ function typeMenu(d,r){
 function punchIcon(working){
  const still=matchMedia('(prefers-reduced-motion: reduce)').matches
  const rowing=working&&x.kayak===true
- const duration=rowing?'1.9s':working?'1.65s':'5.6s'
- const times=rowing?Array.from({length:9},(_,i)=>i/8):working?[0,.14,.23,.29,.34,.39,.45,.53,.64,.76,.88,1]:[0,.12,.19,.25,.36,.44,.53,.62,.7,.8,.88,.94,1]
+ const duration=rowing?'1.9s':working?'1.65s':'7.2s'
+ const times=rowing?Array.from({length:9},(_,i)=>i/8):working?[0,.14,.23,.29,.34,.39,.45,.53,.64,.76,.88,1]:[0,.09,.15,.2,.28,.34,.41,.48,.54,.62,.68,.74,.78,.82,.86,.90,.95,1]
  function motion(attr,values){
   if(still)return ''
   const tag=attr==='rotate'?'animateTransform':'animate'
@@ -769,13 +769,18 @@ function kayaker(){
   const cheer=[[43,18],[49,35],[56,56],[25,28,30,14],[64,29,69,14],[33,71,29,91],[54,72,54,91]]
   const hat=[[51,19],[49,35],[48,58],[29,43,35,55],[69,32,64,16],[45,73,44,91],[65,71,68,91]]
   const groove=[[53,18],[52,36],[51,58],[34,41,12,42],[69,45,83,34],[43,74,48,91],[56,76,68,90]]
-  const poses=[flip,flip,tuck,cheer,cheer,hat,hat,hat,groove,groove,groove,tuck,flip]
+  const strum=down=>[[down?43:48,17],[46,34],[49,59],[23,43,down?42:36,down?62:46],[66,49,76,34],[33,73,19,90],[66,72,76,91]]
+  const poses=[flip,flip,tuck,cheer,cheer,hat,hat,hat,groove,groove,groove,strum(false),strum(true),strum(false),strum(true),strum(false),tuck,flip]
   const arms=[3,4,5,6].map(k=>limb(poses.map(p=>[...p[k<5?1:2],...p[k]]),k<5?9:10)).join('')
   const accessory=(opacity,body)=>'<g opacity="0">'+motion('opacity',opacity)+body+'</g>'
-  return rotate([180,188,270,360,354,360,367,358,360,350,365,450,540],50,50,
+  return rotate([180,188,270,360,354,360,367,358,360,350,365,356,363,356,363,356,450,540],50,50,
    arms+limb(poses.map(p=>[...p[1],...p[2]]),18)+head(poses.map(p=>p[0]),10)+
-   accessory([0,0,0,0,0,1,1,1,0,0,0,0,0],'<path transform="rotate(-25 51 14)" d="M36 13H41V3H60V13H66V16H36Z"/>')+
-   accessory([0,0,0,0,0,0,0,0,1,1,1,0,0],'<circle cx="81" cy="66" r="5"/><path d="M83 66V47L94 44V49L86 52V66Z"/>'))
+   accessory([0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0],'<path transform="rotate(-25 51 14)" d="M36 13H41V3H60V13H66V16H36Z"/>')+
+   accessory([0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0],'<circle cx="81" cy="66" r="5"/><path d="M83 66V47L94 44V49L86 52V66Z"/>')+
+   accessory(poses.map((_,i)=>+(i>=11&&i<=15)),
+    '<g transform="rotate(-27 40 54)" stroke="#07684f" stroke-width="2.4"><path d="M37 41C47 46 49 37 56 41Q63 44 62 50H87L91 47H99V61H91L87 58H62Q63 65 56 67C49 71 47 62 37 67C12 79 11 29 37 41Z"/><circle cx="46" cy="54" r="4" fill="#07684f"/></g>'+
+    limb(poses.map(p=>p[3]),10).replace('currentColor','#07684f')+limb(poses.map(p=>p[3]),6)))
+
  }
  return '<svg class="punchIcon" viewBox="0 0 100 100" fill="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(rowing?kayaker():working?miner():dancer())+'</svg>'
 }
