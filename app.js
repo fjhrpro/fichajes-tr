@@ -1,0 +1,153 @@
+const $=s=>document.querySelector(s), view=$('#view'), modal=$('#modal'), modes=['XJV/SDLM','Fines de semana','Personalizado'], months='Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre'.split(' ')
+let db,x,page='clock',focusDay=today(),level=0,mode,audio,busy=false,lastAlert='',timer,offline=false
+const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('tr-pwa-v1'):null
+function notice(s){clearTimeout(timer);$('#toast').textContent=s;$('#toast').hidden=false;timer=setTimeout(()=>$('#toast').hidden=true,6500)}
+const open=indexedDB.open('FichajesTR-web',1)
+open.onupgradeneeded=()=>open.result.createObjectStore('data')
+open.onerror=()=>view.textContent='No hay acceso al almacenamiento. Comprueba los permisos y sal del modo privado.'
+open.onsuccess=()=>{db=open.result;load()}
+function load(){let q=db.transaction('data').objectStore('data').get('current');q.onsuccess=()=>{x=q.result??{v:1,logs:[],plans:[],free:[],rev:0};mode=x.plans.at(-1)?.mode??0;render()}}
+if(channel)channel.onmessage=()=>{modal.close();load()}
+function save(y,done){
+ if(busy)return
+ try{validate(y)}catch(e){alert(e.message);return}
+ busy=true
+ let tx=db.transaction('data','readwrite'),st=tx.objectStore('data'),q=st.get('current')
+ q.onsuccess=()=>{if((q.result?.rev??0)!==x.rev){tx.abort();return}
+ y.rev=x.rev+1
+ if(x.rev)st.put(x,'undo')
+ st.put(y,'current');st.put(y,'day-'+today())
+ let k=st.getAllKeys();k.onsuccess=()=>k.result.filter(a=>a.startsWith('day-')).slice(0,-30).forEach(a=>st.delete(a))}
+ tx.onabort=()=>{busy=false;alert('No se guardó el cambio. Revisa el espacio disponible o si hay otra pestaña abierta.');load()}
+ tx.oncomplete=()=>{busy=false;x=y;modal.close();channel?.postMessage(1);render();done?.()}
+}
+function tone(up){try{audio??=new AudioContext();audio.resume();let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.connect(g).connect(audio.destination);o.frequency.value=up?450:900;o.frequency.linearRampToValueAtTime(up?900:450,t+.19);g.gain.value=.16;g.gain.exponentialRampToValueAtTime(.001,t+.22);o.start();o.stop(t+.23)}catch{}}
+const btn=(op,text,c='')=>'<button class="'+c+'" data-op="'+op+'">'+text+'</button>',row=(a,b)=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>'
+const active=()=>x.logs.at(-1)?.[1]===null, heading=d=>months[+d.slice(5,7)-1]+' '+d.slice(0,4)
+function render(){
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.op===page))
+ if(page==='clock'){
+ view.innerHTML='<div class="center"><h1 id="date"></h1><div class="hero"><small>ACUMULADO DE HOY</small><strong id="total"></strong><div class="track"><i id="bar"></i></div><small id="left"></small></div><button id="punch" data-op="punch" class="'+(active()?'on':'')+'">'+(active()?'■':'▶')+'<b>Fichar</b>'+(active()?'Marcar salida':'Marcar entrada')+'</button><b id="flags"></b></div><section>'+row('Parcial','<span id="part"></span>')+row(active()?'Entrada':'Última salida','<span id="since"></span>')+'</section>'+(x.plans.length?'':btn('turn','Configurar turno de libranza','wide'))+'<small id="hint"></small>'
+ }else if(page==='settings')settings()
+ else calendar()
+ tick()
+}
+function tick(){
+ if(!x||document.hidden)return
+ let t=now(),d=date(t),r=records(x,t,true)[d],s=r?.sec??0,last=x.logs.at(-1)
+ if(s>goal&&lastAlert!==d&&active()){
+ lastAlert=d
+ let message='¡Has realizado las horas de tu jornada de hoy, vete a tu puta casa!'
+ notice(message);tone(true)
+ if(window.Notification?.permission==='granted')navigator.serviceWorker?.ready.then(reg=>reg.showNotification('Fichajes TR',{body:message,tag:d})).catch(()=>{})
+ }
+ if(page!=='clock')return
+ $('#date').textContent=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][week(d)]+', '+ +d.slice(-2)+' de '+heading(d).split(' ')[0].toLowerCase()
+ $('#total').textContent=dur(s);$('#total').className=s>goal?'red':''
+ $('#bar').style.width=Math.min(100,s/270)+'%'
+ $('#left').textContent=s>goal?'Objetivo superado · +'+dur(s-goal):'Objetivo 7 h 30 min · Faltan '+dur(goal-s)
+ $('#part').textContent=dur(last?Math.max(0,(last[1]??t)-last[0]):0)
+ $('#since').textContent=last?stamp(last[1]??last[0]).slice(11):'—'
+ $('#flags').innerHTML=(rest(d,x)?r?'<span class="red">DDT</span> ':'Día de libranza ':'')+(r?.night?'<span class="blue">JORNADA NOCTURNA</span>':'')
+ $('#hint').textContent=(offline?'Disponible sin conexión · ':'')+'Hora de Madrid · Aviso con la app visible'
+}
+setInterval(tick,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db&&!modal.open)load()})
+function grid(m,rows,mini=false){
+ let d=m+'-01',html='<div class="grid">'+[...'LMXJVSD'].map(v=>'<span>'+v+'</span>').join('')+'<i></i>'.repeat(week(d))
+ for(;d.startsWith(m);d=shift(d,1)){
+ let r=rows[d],c=(rest(d,x)?'free ':'')+(d===today()?'today ':'')+(r?'worked '+(r.off?'ddt ':'')+(r.night?'night ':''):'')
+ let n=+d.slice(-2)
+ html+=mini?'<div class="'+c+'">'+n+'</div>':'<button aria-label="'+nice(d)+'" class="'+c+'" data-op="day:'+d+'" '+(page==='turn'&&(mode===1||d<today()||mode===0&&![2,5].includes(week(d)))?'disabled':'')+'>'+n+'</button>'
+ }
+ return html+'</div>'
+}
+function calendar(){
+ let turn=page==='turn',d=focusDay,m=d.slice(0,7),y=m.slice(0,4),rs=records(x),p=x.plans.at(-1)
+ let html='<h1>'+(turn?'Turno de libranza':'Histórico')+'</h1>'
+ if(turn)html+='<section><select aria-label="Tipo de turno" id="mode">'+modes.map((v,i)=>'<option '+(i===mode?'selected':'')+'>'+v+'</option>').join('')+'</select>'+['Marca el primer miércoles o sábado de tu próxima libranza. Ciclo de 3 libres, 7 trabajados, 4 libres y 7 trabajados.'+(p?.mode===0?' Referencia · '+nice(p.a):' Pendiente de fecha.'),'Libras sábados y domingos.','Toca cada fecha para marcar o quitar la libranza.'][mode]+'<p>Los cambios se aplican desde hoy.</p></section>'
+ else html+='<div class="row">'+(level?btn('back',level===1?'‹ Año':'‹ Mes'):'')+btn('today','Hoy')+'</div>'
+ html+='<div class="row">'+btn('prev','‹')+'<h2>'+(turn||level===1?heading(d):level===0?y:nice(d))+'</h2>'+btn('next','›')+'</div>'
+ if(!turn&&!level)html+='<div class="year">'+months.map((v,i)=>{let a=y+'-'+pad(i+1);return btn('month:'+a,v+grid(a,rs,true),today().startsWith(a)?'today':'')}).join('')+'</div>'
+ else if(turn||level===1)html+='<section>'+grid(m,rs)+'</section>'
+ else {
+ for(let a of rs[d]?.parts??[])html+='<section>'+row('Entrada',stamp(a.a).replace('T',' '))+row('Salida',a.b===null?'En curso':stamp(a.b).replace('T',' '))+row('En esta fecha',dur(a.seconds))+btn('edit:'+a.i,'Editar intervalo')+'</section>'
+ html+=btn('edit:-1','+ Añadir intervalo','wide')
+ }
+ if(turn||level!==2)html+='<p>🟧 Libranza · 🟢 Trabajo · 🔴 DDT · 🔵 Nocturna</p>'
+ if(!turn){
+ let prefix=[y,m,d][level],days=Object.keys(rs).filter(k=>k.startsWith(prefix)),sum=days.reduce((a,k)=>a+rs[k].sec,0),diff=sum-days.length*goal
+ html+='<section>'+row('Días trabajados',days.length)+row('Horas trabajadas',dur(sum))+row('DDT',days.filter(k=>rs[k].off).length)+row('Nocturnas',days.filter(k=>rs[k].night).length)+row('Balance orientativo',(diff<0?'−':'+')+dur(Math.abs(diff)))+'<small>Referencia de 7 h 30 por fecha trabajada, incluidos DDT. No calcula horas extra de convenio.</small></section>'+btn('csv','Exportar CSV')+' '+btn('pdf','Imprimir / PDF')+'<div id="report">'+days.map(k=>row(nice(k),dur(rs[k].sec)+(rs[k].off?' DDT':'')+(rs[k].night?' N':''))).join('')+'</div>'
+ }
+ view.innerHTML=html
+}
+function settings(){
+ view.innerHTML='<h1>Ajustes</h1><section><h2>Datos de este dispositivo</h2><p>Guarda una copia en Archivos antes de borrar la app, cambiar de navegador o de teléfono. Los datos no se sincronizan con GitHub.</p>'+btn('backup','Guardar copia JSON','wide primary')+'<label class="file">Importar copia JSON<input type="file" id="import" accept=".json" hidden style="display:none"></label>'+btn('restore','Copias locales','wide')+'<small>Hasta 30 días con cambios. Si borras los datos de la app, se perderán también estas copias.</small></section><section><h2>Aviso de jornada</h2>El mensaje y el sonido se activan al superar 7 h 30 min con la aplicación visible. Con el teléfono bloqueado o la app cerrada el aviso puede esperar hasta que vuelvas.'+btn('alert','Permitir notificaciones','wide')+'</section><details><summary>Instalación y privacidad</summary><p>En Safari pulsa Compartir → Añadir a pantalla de inicio → Abrir como app web. Abre desde el icono antes de fichar. Espera a que aparezca «Disponible sin conexión».</p>Registro personal independiente. No comunica fichajes al empleador ni recoge la ubicación.</details>'
+}
+function download(body,ext){
+ let a=document.createElement('a');a.download='FichajesTR-'+today()+'.'+ext
+ a.href=URL.createObjectURL(new Blob([body],{type:ext==='csv'?'text/csv;charset=utf-8':'application/json'}));document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+function restore(y){try{validate(y);if(confirm('¿Sustituir el registro actual por esta copia de '+y.logs.length+' intervalos?')){mode=y.plans.at(-1)?.mode??0;save(y,()=>notice('Copia restaurada'))}}catch{alert('Copia no válida')}}
+function plan(y,m,a){
+ y.plans=y.plans.filter(p=>p.from<today());y.plans.push({from:today(),mode:m,a});save(y)
+}
+document.onchange=async e=>{
+ if(e.target.id==='mode'){mode=e.target.selectedIndex;if(mode)plan(structuredClone(x),mode);else render()}
+ if(e.target.id==='import'&&e.target.files.length)try{restore(JSON.parse(await e.target.files[0].text()))}catch{alert('No se pudo leer el archivo')}
+}
+function edit(i){
+ let a=x.logs[i],d=focusDay+'T'
+ modal.innerHTML='<h2>'+(a?'Editar':'Añadir')+' intervalo</h2><p>Hora de Madrid</p>Entrada<input id="start" type="datetime-local" step="1" value="'+(a?stamp(a[0]):d+'08:00:00')+'">Salida<input id="end" type="datetime-local" step="1" value="'+(a?a[1]===null?'':stamp(a[1]):d+'15:30:00')+'"><small>Deja la salida vacía para mantenerlo activo.</small>'+btn('save:'+i,'Guardar','wide primary')+btn('cancel','Cancelar','wide')+(a?btn('delete:'+i,'Eliminar','wide red'):'')
+ modal.showModal()
+}
+document.onclick=async e=>{
+ let b=e.target.closest('[data-op]');if(!b||busy||!x)return
+ let [op,arg]=b.dataset.op.split(':'),y=structuredClone(x),i=+arg
+ if(['clock','history','turn','settings'].includes(op)){page=op;focusDay=today();level=0;mode=x.plans.at(-1)?.mode??0;scrollTo(0,0)}
+ if(op==='punch'){
+ let entering=!active();tone(entering)
+ if(entering)y.logs.push([now(),null]);else y.logs.at(-1)[1]=now()
+ navigator.storage?.persist?.().catch(()=>{})
+ return save(y)
+ }
+ if(op==='prev'||op==='next'){
+ let n=op==='prev'?-1:1
+ let z=page==='history'&&level===2?shift(focusDay,n):new Date(Date.UTC(+focusDay.slice(0,4),+focusDay.slice(5,7)-1+n*(page==='history'&&!level?12:1),1)).toISOString().slice(0,10)
+ if(z.startsWith('20'))focusDay=z
+ }
+ if(op==='back')level--
+ if(op==='month'){focusDay=arg+'-01';level=1;scrollTo(0,0)}
+ if(op==='today'){focusDay=today();level=2}
+ if(op==='day'){
+ if(page==='turn'){
+ if(mode===0)return plan(y,0,arg)
+ y.free=y.free.includes(arg)?y.free.filter(k=>k!==arg):[...y.free,arg];return save(y)
+ }
+ focusDay=arg;level=2
+ }
+ if(op==='edit')return edit(i)
+ if(op==='cancel')return modal.close()
+ if(op==='save'){
+ try{
+ let a=local($('#start').value),v=$('#end').value
+ y.logs.splice(i<0?y.logs.length:i,i<0?0:1,[a,v?local(v):null]);y.logs.sort((a,b)=>a[0]-b[0]);save(y)
+ }catch(err){alert(err.message)}return
+ }
+ if(op==='delete'){if(confirm('¿Eliminar el intervalo completo?')){y.logs.splice(i,1);save(y)}return}
+ if(op==='backup')return download(JSON.stringify(x),'json')
+ if(op==='restore'){
+ let q=db.transaction('data').objectStore('data').getAllKeys()
+ q.onsuccess=()=>{modal.innerHTML='<h2>Copias locales</h2>'+btn('cancel','Cerrar','wide')+q.result.filter(k=>k!=='current').reverse().map(k=>btn('copy:'+k,k==='undo'?'Antes del último cambio':nice(k.slice(4)),'wide')).join('');modal.showModal()};return
+ }
+ if(op==='copy'){let q=db.transaction('data').objectStore('data').get(arg);q.onsuccess=()=>restore(q.result);return}
+ if(op==='alert'){try{notice(await Notification.requestPermission()==='granted'?'Permiso concedido':'Permiso no concedido')}catch{notice('Prueba desde el icono instalado en la pantalla de inicio.')};return}
+ if(op==='pdf'){window.print();return}
+ if(op==='csv'){
+ let csv=['Fecha;Entrada Madrid;Salida Madrid;Duración del tramo diario;DDT;Nocturna']
+ for(let [d,r] of Object.entries(records(x)))if(d.startsWith(focusDay.slice(0,[4,7,10][level])))for(let p of r.parts)csv.push([nice(d),stamp(p.a),p.b===null?'Activo':stamp(p.b),dur(p.seconds),+r.off,+r.night].join(';'))
+ return download('\ufeff'+csv.join('\r\n'),'csv')
+ }
+ render()
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{offline=true;tick()}).catch(()=>notice('Sin caché offline. Comprueba la red.'))
+
